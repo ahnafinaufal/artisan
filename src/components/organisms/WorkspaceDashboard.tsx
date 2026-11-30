@@ -1,29 +1,12 @@
 import { Button, Card, Chip } from "@heroui/react";
 import { ArrowRight, CheckCircle2, Clock3, Lightbulb } from "lucide-react";
 import { ActivityHeatmap, type HeatDay } from "../ui/activity-heatmap";
-import { INITIAL_IDEAS } from "../../features/bank-ide/mockData";
-import type { IdeaStatus } from "../../features/bank-ide/types";
+import { loadBankIdeData } from "../../features/bank-ide/repository";
+import type { ContentIdea, IdeaStatus } from "../../features/bank-ide/types";
 
 export interface WorkspaceDashboardProps {
   onOpenBankIde: () => void;
 }
-
-const activeIdeas = INITIAL_IDEAS.filter((idea) => !idea.isArchived);
-const needsReview = activeIdeas.filter((idea) => idea.status === "Diajukan" || idea.status === "Revisi");
-const approved = activeIdeas.filter((idea) => idea.status === "Disetujui");
-const converted = activeIdeas.filter((idea) => idea.status === "Jadi Konten");
-const recentIdeas = [...activeIdeas]
-  .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  .slice(0, 4);
-
-const activityByDate = new Map<string, number>();
-for (const idea of activeIdeas) {
-  for (const timestamp of [idea.createdAt, idea.updatedAt]) {
-    const date = timestamp.slice(0, 10);
-    activityByDate.set(date, (activityByDate.get(date) ?? 0) + 1);
-  }
-}
-const activityData: HeatDay[] = Array.from(activityByDate, ([date, value]) => ({ date, value }));
 
 const statusColor: Partial<Record<IdeaStatus, "accent" | "success" | "warning" | "default">> = {
   Diajukan: "accent",
@@ -33,8 +16,30 @@ const statusColor: Partial<Record<IdeaStatus, "accent" | "success" | "warning" |
 };
 
 export function WorkspaceDashboard({ onOpenBankIde }: WorkspaceDashboardProps) {
+  const [ideas, setIdeas] = useState<ContentIdea[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void loadBankIdeData().then((data) => { if (active) setIdeas(data.ideas); })
+      .catch(() => { if (active) setError("Ringkasan belum dapat dimuat."); });
+    return () => { active = false; };
+  }, []);
+  const activeIdeas = ideas.filter((idea) => !idea.isArchived);
+  const needsReview = activeIdeas.filter((idea) => idea.status === "Diajukan" || idea.status === "Revisi");
+  const approved = activeIdeas.filter((idea) => idea.status === "Disetujui");
+  const converted = activeIdeas.filter((idea) => idea.status === "Jadi Konten");
+  const recentIdeas = [...activeIdeas].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4);
+  const activityByDate = new Map<string, number>();
+  for (const idea of activeIdeas) {
+    for (const timestamp of [idea.createdAt, idea.updatedAt]) {
+      const date = timestamp.slice(0, 10);
+      activityByDate.set(date, (activityByDate.get(date) ?? 0) + 1);
+    }
+  }
+  const activityData: HeatDay[] = Array.from(activityByDate, ([date, value]) => ({ date, value }));
   return (
     <section className="mx-auto w-full max-w-[1280px] space-y-6">
+      {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Dashboard</h1>
@@ -125,3 +130,4 @@ export function WorkspaceDashboard({ onOpenBankIde }: WorkspaceDashboardProps) {
     </section>
   );
 }
+import { useEffect, useState } from "react";

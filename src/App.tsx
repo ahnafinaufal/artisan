@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Drawer, Toast } from "@heroui/react";
 import { BankIdePage } from "./features/bank-ide/BankIdePage";
+import type { AppProfile } from "./features/auth/AuthGate";
 import {
   ActivityHeatmapShowcaseSection,
   AccordionShowcaseSection,
@@ -100,7 +101,7 @@ import {
 import type { AtomicLevel, ComponentCategory } from "./data/componentsCatalog";
 import { parseAppRoute, pathForBankIdeMode, pathForSection } from "./navigation";
 
-export function App() {
+export function App({ profile, onSignOut }: { profile: AppProfile; onSignOut: () => void }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeSection, setActiveSection] = useState<ActiveSection>(() => {
     return typeof window === "undefined" ? "dashboard" : parseAppRoute(window.location.pathname).section;
@@ -179,7 +180,7 @@ export function App() {
     return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", isDark);
     root.setAttribute("data-theme", isDark ? "dark" : "light");
@@ -505,6 +506,9 @@ export function App() {
         {/* Main Workspace */}
         <div className="flex min-w-0 flex-1 flex-col">
           <NavbarHeader
+            userName={profile.name}
+            userRole={profile.role}
+            onSignOut={onSignOut}
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
             isDark={isDark}
@@ -521,6 +525,7 @@ export function App() {
             ) : null}
             {activeSection === "bank-ide" ? (
               <BankIdePage
+                profile={profile}
                 mode={isViewIdeaRoute ? "view" : isEditIdeaRoute ? "edit" : isCreateIdeaRoute ? "create" : "list"}
                 onModeChange={handleBankIdeModeChange}
               />

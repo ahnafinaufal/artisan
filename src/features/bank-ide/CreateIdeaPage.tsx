@@ -45,11 +45,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { PlatformLogo } from "./components/PlatformLogo";
-import { BRANDS, CAMPAIGNS, PICS } from "./mockData";
+import { campaignsForBrand, type IdeaCatalog } from "./catalog";
 import {
   FORMATS,
   OBJECTIVES,
-  PILLARS,
   PLATFORMS,
   PRIORITIES,
 } from "./options";
@@ -69,19 +68,21 @@ import {
 } from "./utils";
 
 interface CreateIdeaPageProps {
+  catalog: IdeaCatalog;
+  onAddCatalogOption: (kind: "campaign" | "pillar", name: string, brand: string) => Promise<boolean>;
   existingIdeas: ContentIdea[];
   currentRole: UserRole;
   onBack: () => void;
   onSave: (
     draft: Partial<ContentIdea>,
     targetStatus?: IdeaStatus,
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   initialIdea?: ContentIdea | null;
 }
 
 const INITIAL_FORM: Partial<ContentIdea> = {
   title: "",
-  brand: BRANDS[0],
+  brand: "",
   platforms: [],
   tags: [],
   referenceLinks: [],
@@ -197,6 +198,8 @@ function DiscardDialog({ onDiscard }: { onDiscard: () => void }) {
 }
 
 export function CreateIdeaPage({
+  catalog,
+  onAddCatalogOption,
   existingIdeas,
   currentRole,
   onBack,
@@ -206,20 +209,21 @@ export function CreateIdeaPage({
   const initialSnapshot = useMemo(
     () =>
       JSON.stringify(
-        initialIdea ? { ...INITIAL_FORM, ...initialIdea } : { ...INITIAL_FORM },
+        initialIdea ? { ...INITIAL_FORM, ...initialIdea } : { ...INITIAL_FORM, brand: catalog.brands[0] ?? "" },
       ),
-    [initialIdea],
+    [initialIdea, catalog.brands],
   );
   const [form, setForm] = useState<Partial<ContentIdea>>(() =>
-    initialIdea ? { ...INITIAL_FORM, ...initialIdea } : { ...INITIAL_FORM },
+    initialIdea ? { ...INITIAL_FORM, ...initialIdea } : { ...INITIAL_FORM, brand: catalog.brands[0] ?? "" },
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [topError, setTopError] = useState("");
   const [discardOpen, setDiscardOpen] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState<IdeaStatus | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const [campaignList, setCampaignList] = useState<string[]>(CAMPAIGNS);
-  const [pillarList, setPillarList] = useState<string[]>(PILLARS);
+  const campaignList = campaignsForBrand(catalog, form.brand ?? "");
+  const pillarList = catalog.pillars;
   const [addModalType, setAddModalType] = useState<
     "campaign" | "pillar" | null
   >(null);
@@ -340,9 +344,11 @@ export function CreateIdeaPage({
     setConfirmStatus(targetStatus);
   };
 
-  const executeSave = () => {
-    if (!confirmStatus) return;
-    const result = onSave(form, confirmStatus);
+  const executeSave = async () => {
+    if (!confirmStatus || saving) return;
+    setSaving(true);
+    const result = await onSave(form, confirmStatus);
+    setSaving(false);
     if (!result.ok) {
       setConfirmStatus(null);
       setTopError(result.error ?? "Gagal menyimpan ide.");
@@ -369,12 +375,13 @@ export function CreateIdeaPage({
     setNewOptionError("");
   };
 
-  const handleSaveNewOption = () => {
+  const handleSaveNewOption = async () => {
     const trimmed = newOptionValue.trim();
     if (!trimmed) {
       setNewOptionError("Nama tidak boleh kosong.");
       return;
     }
+    try {
     if (addModalType === "campaign") {
       if (
         campaignList.some((c) => c.toLowerCase() === trimmed.toLowerCase())
@@ -382,7 +389,10 @@ export function CreateIdeaPage({
         setNewOptionError("Campaign sudah ada di daftar.");
         return;
       }
-      setCampaignList((prev) => [...prev, trimmed]);
+      if (!await onAddCatalogOption("campaign", trimmed, form.brand ?? "")) {
+        setNewOptionError("Campaign sudah ada di daftar.");
+        return;
+      }
       update("campaign", trimmed);
       toast.success("Campaign berhasil disimpan", {
         description: `"${trimmed}" sudah ditambahkan ke daftar pilihan.`,
@@ -392,13 +402,19 @@ export function CreateIdeaPage({
         setNewOptionError("Content Pillar sudah ada di daftar.");
         return;
       }
-      setPillarList((prev) => [...prev, trimmed]);
+      if (!await onAddCatalogOption("pillar", trimmed, form.brand ?? "")) {
+        setNewOptionError("Content Pillar sudah ada di daftar.");
+        return;
+      }
       update("pillar", trimmed as ContentPillar);
       toast.success("Content Pillar berhasil disimpan", {
         description: `"${trimmed}" sudah ditambahkan ke daftar pilihan.`,
       });
     }
     setAddModalType(null);
+    } catch (error) {
+      setNewOptionError(error instanceof Error ? error.message : "Gagal menyimpan pilihan.");
+    }
   };
 
   const targetDateValue = toDateValue(form.targetDate);
@@ -508,7 +524,7 @@ export function CreateIdeaPage({
                     placeholder="Pilih brand"
                     selectedKey={form.brand ?? null}
                     onSelectionChange={(key) =>
-                      update("brand", key ? String(key) : undefined)
+                      setForm((prev) => ({ ...prev, brand: key ? String(key) : undefined, campaign: undefined }))
                     }
                     isRequired
                     isInvalid={Boolean(errors.brand)}
@@ -520,7 +536,7 @@ export function CreateIdeaPage({
                     </Select.Trigger>
                     <Select.Popover>
                       <ListBox>
-                        {BRANDS.map((brand) => (
+                        {catalog.brands.map((brand) => (
                           <ListBox.Item key={brand} id={brand} textValue={brand}>
                             {brand}
                             <ListBox.ItemIndicator />
@@ -566,7 +582,7 @@ export function CreateIdeaPage({
                     </Select.Trigger>
                     <Select.Popover>
                       <ListBox>
-                        {PICS.map((pic) => (
+                        {catalog.pics.map((pic) => (
                           <ListBox.Item
                             key={pic}
                             id={pic}
@@ -622,7 +638,7 @@ export function CreateIdeaPage({
                             <ListBox.ItemIndicator />
                           </ListBox.Item>
                         ))}
-                        <ListBox.Item
+                        {currentRole !== "Pengusul" ? <ListBox.Item
                           id="__add_campaign__"
                           textValue="Tambah Campaign baru"
                           className="mt-1 border-t border-border pt-2 font-medium text-accent"
@@ -631,7 +647,7 @@ export function CreateIdeaPage({
                             <Plus className="h-3.5 w-3.5" />
                             Tambah Campaign
                           </span>
-                        </ListBox.Item>
+                        </ListBox.Item> : null}
                       </ListBox>
                     </Select.Popover>
                   </Select>
@@ -727,7 +743,7 @@ export function CreateIdeaPage({
                             <ListBox.ItemIndicator />
                           </ListBox.Item>
                         ))}
-                        <ListBox.Item
+                        {currentRole !== "Pengusul" ? <ListBox.Item
                           id="__add_pillar__"
                           textValue="Tambah Content Pillar baru"
                           className="mt-1 border-t border-border pt-2 font-medium text-accent"
@@ -736,7 +752,7 @@ export function CreateIdeaPage({
                             <Plus className="h-3.5 w-3.5" />
                             Tambah Content Pillar
                           </span>
-                        </ListBox.Item>
+                        </ListBox.Item> : null}
                       </ListBox>
                     </Select.Popover>
                     <FieldError>{errors.pillar}</FieldError>
@@ -1313,7 +1329,7 @@ export function CreateIdeaPage({
                 >
                   Periksa lagi
                 </Button>
-                <Button variant="primary" onPress={executeSave}>
+                <Button variant="primary" isDisabled={saving} onPress={executeSave}>
                   {confirmStatus === "Diajukan"
                     ? "Ya, Ajukan Review"
                     : "Ya, Simpan Draft"}

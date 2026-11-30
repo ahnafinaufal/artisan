@@ -30,12 +30,11 @@ import {
   Smartphone,
   Sparkles,
 } from "lucide-react";
-import { BRANDS, CAMPAIGNS, PICS } from "../mockData";
+import { campaignsForBrand, type IdeaCatalog } from "../catalog";
 import { ConceptStoryboard } from "./ConceptStoryboard";
 import {
   FORMATS,
   OBJECTIVES,
-  PILLARS,
   PLATFORMS,
   PRIORITIES,
 } from "../options";
@@ -57,6 +56,7 @@ import {
 } from "../utils";
 
 interface IdeaDetailDrawerProps {
+  catalog: IdeaCatalog;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   idea: ContentIdea | null;
@@ -66,7 +66,7 @@ interface IdeaDetailDrawerProps {
     draft: Partial<ContentIdea>,
     targetStatus?: IdeaStatus,
     reason?: string,
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   onAddComment: (ideaId: string, text: string) => void;
   onConvert: (idea: ContentIdea) => void;
 }
@@ -153,6 +153,7 @@ function toDateValue(dateStr?: string): DateValue | null {
 }
 
 export function IdeaDetailDrawer({
+  catalog,
   isOpen,
   onOpenChange,
   idea,
@@ -166,6 +167,7 @@ export function IdeaDetailDrawer({
   const [reason, setReason] = useState("");
   const [commentText, setCommentText] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [saving, setSaving] = useState(false);
   const [pendingReasonStatus, setPendingReasonStatus] =
     useState<IdeaStatus | null>(null);
 
@@ -175,7 +177,7 @@ export function IdeaDetailDrawer({
     } else {
       setForm({
         title: "",
-        brand: BRANDS[0],
+        brand: catalog.brands[0] ?? "",
         platforms: [],
         tags: [],
         referenceLinks: [],
@@ -185,7 +187,7 @@ export function IdeaDetailDrawer({
     setReason("");
     setErrorMsg("");
     setPendingReasonStatus(null);
-  }, [idea, isOpen]);
+  }, [idea, isOpen, catalog.brands]);
 
   const currentStatus: IdeaStatus = form.status ?? "Draft";
   const isNew = !idea;
@@ -208,7 +210,8 @@ export function IdeaDetailDrawer({
     setForm((prev) => ({ ...prev, platforms: next }));
   };
 
-  const handleAction = (nextStatus?: IdeaStatus) => {
+  const handleAction = async (nextStatus?: IdeaStatus) => {
+    if (saving) return;
     setErrorMsg("");
 
     if (!form.title?.trim() || !form.brand?.trim()) {
@@ -234,7 +237,9 @@ export function IdeaDetailDrawer({
       }
     }
 
-    const res = onSave(form, nextStatus, reason.trim() || undefined);
+    setSaving(true);
+    const res = await onSave(form, nextStatus, reason.trim() || undefined);
+    setSaving(false);
     if (!res.ok) {
       setErrorMsg(res.error ?? "Gagal menyimpan perubahan.");
       return;
@@ -313,9 +318,9 @@ export function IdeaDetailDrawer({
                     <Select
                       variant="secondary"
                       aria-label="Brand"
-                      selectedKey={form.brand ?? BRANDS[0]}
+                      selectedKey={form.brand ?? catalog.brands[0]}
                       onSelectionChange={(k) =>
-                        setForm((p) => ({ ...p, brand: String(k) }))
+                        setForm((p) => ({ ...p, brand: String(k), campaign: undefined }))
                       }
                     >
                       <Select.Trigger>
@@ -324,7 +329,7 @@ export function IdeaDetailDrawer({
                       </Select.Trigger>
                       <Select.Popover>
                         <ListBox>
-                          {BRANDS.map((b) => (
+                          {catalog.brands.map((b) => (
                             <ListBox.Item key={b} id={b} textValue={b}>
                               {b}
                               <ListBox.ItemIndicator />
@@ -352,7 +357,7 @@ export function IdeaDetailDrawer({
                       </Select.Trigger>
                       <Select.Popover>
                         <ListBox>
-                          {PICS.map((pic) => (
+                          {catalog.pics.map((pic) => (
                             <ListBox.Item
                               key={pic}
                               id={pic}
@@ -414,7 +419,7 @@ export function IdeaDetailDrawer({
                       </Select.Trigger>
                       <Select.Popover>
                         <ListBox>
-                          {PILLARS.map((pl) => (
+                          {catalog.pillars.map((pl) => (
                             <ListBox.Item key={pl} id={pl} textValue={pl}>
                               {pl}
                               <ListBox.ItemIndicator />
@@ -583,7 +588,7 @@ export function IdeaDetailDrawer({
                       </Select.Trigger>
                       <Select.Popover>
                         <ListBox>
-                          {CAMPAIGNS.map((c) => (
+                          {campaignsForBrand(catalog, form.brand ?? "").map((c) => (
                             <ListBox.Item key={c} id={c} textValue={c}>
                               {c}
                               <ListBox.ItemIndicator />
@@ -801,6 +806,7 @@ export function IdeaDetailDrawer({
                       key={next}
                       size="sm"
                       variant={variant}
+                      isDisabled={saving}
                       onPress={() => handleAction(next)}
                     >
                       {next}
@@ -820,6 +826,7 @@ export function IdeaDetailDrawer({
                 <Button
                   variant="primary"
                   size="sm"
+                  isDisabled={saving}
                   onPress={() => handleAction()}
                 >
                   Simpan

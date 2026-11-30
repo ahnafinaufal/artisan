@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertDialog, Button, Chip, toast } from "@heroui/react";
-import { COLUMNS_CONFIG, INITIAL_IDEAS } from "./mockData";
+import { AlertDialog, Button, Card, Chip, Input, toast } from "@heroui/react";
+import { COLUMNS_CONFIG } from "./mockData";
+import { DEFAULT_CATALOG, type IdeaCatalog } from "./catalog";
+import type { AppProfile } from "../auth/AuthGate";
+import { addCatalogOption as createCatalogOption, addComment, addMasterRecord, deleteIdeas, loadBankIdeData, replaceStoryboard, saveIdea, updateIdeas } from "./repository";
 import type {
   ColumnKey,
   ContentIdea,
   IdeaFilters,
-  IdeaHistoryItem,
   IdeaStatus,
   Priority,
   SummaryCardKey,
@@ -43,49 +45,37 @@ const DEFAULT_FILTERS: IdeaFilters = {
 // Tampilkan semua kolom secara default
 const DEFAULT_COLUMNS: ColumnKey[] = COLUMNS_CONFIG.map((c) => c.key);
 
-const AUDIT_FIELD_LABELS: Partial<Record<keyof ContentIdea, string>> = {
-  title: "judul",
-  brand: "brand",
-  pillar: "content pillar",
-  platforms: "platform",
-  format: "format",
-  priority: "prioritas",
-  objective: "objective",
-  campaign: "campaign",
-  source: "sumber ide",
-  tags: "tag",
-  persona: "persona",
-  audienceProblem: "masalah audiens",
-  hook: "hook",
-  angle: "angle",
-  keyPoints: "poin utama",
-  cta: "CTA",
-  visualConcept: "konsep visual",
-  draftCaption: "draft caption",
-  referenceLinks: "referensi",
-  referenceNotes: "catatan referensi",
-  pic: "PIC",
-  targetDate: "target tayang",
-  relevanceScore: "skor relevansi",
-  impactScore: "skor dampak",
-  easeScore: "skor kemudahan",
-};
-
 export interface BankIdePageProps {
+  profile: AppProfile;
   mode?: "list" | "create" | "edit" | "view";
   onModeChange?: (mode: "list" | "create" | "edit" | "view", id?: string) => void;
 }
 
-export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
-  const [ideas, setIdeas] = useState<ContentIdea[]>(INITIAL_IDEAS);
+export function BankIdePage({ profile, mode, onModeChange }: BankIdePageProps) {
+  const [ideas, setIdeas] = useState<ContentIdea[]>([]);
+  const [catalog, setCatalog] = useState<IdeaCatalog>(DEFAULT_CATALOG);
   const [isLoading, setIsLoading] = useState(true);
-  const currentRole: UserRole = "Planner";
+  const [loadError, setLoadError] = useState("");
+  const currentRole: UserRole = profile.role;
   const [view, setView] = useState<"table" | "kanban">("table");
+  const [showMasterData, setShowMasterData] = useState(false);
+  const [newBrand, setNewBrand] = useState("");
+  const [newPic, setNewPic] = useState("");
+  const [masterSaving, setMasterSaving] = useState(false);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setIsLoading(false), 600);
-    return () => window.clearTimeout(timer);
-  }, []);
+  const refresh = async () => {
+    try {
+      const data = await loadBankIdeData();
+      setIdeas(data.ideas);
+      setCatalog(data.catalog);
+      setLoadError("");
+      return data.ideas;
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Gagal memuat Bank Ide.");
+      throw error;
+    } finally { setIsLoading(false); }
+  };
+  useEffect(() => { void refresh().catch(() => {}); }, []);
   const [filters, setFilters] = useState<IdeaFilters>(DEFAULT_FILTERS);
   const [activeCard, setActiveCard] = useState<SummaryCardKey | null>(null);
   const [visibleColumns, setVisibleColumns] =
@@ -98,20 +88,20 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ContentIdea | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [viewingIdea, setViewingIdea] = useState<ContentIdea | null>(() => {
-    if (typeof window === "undefined") return null;
-    const match = window.location.pathname.match(/^\/(?:workspace\/)?bank-ide\/view\/(.+)$/);
-    if (!match) return null;
-    const id = decodeURIComponent(match[1]);
-    return INITIAL_IDEAS.find((item) => item.id === id) ?? null;
-  });
-  const [editingIdea, setEditingIdea] = useState<ContentIdea | null>(() => {
-    if (typeof window === "undefined") return null;
-    const match = window.location.pathname.match(/^\/(?:workspace\/)?bank-ide\/edit\/(.+)$/);
-    if (!match) return null;
-    const id = decodeURIComponent(match[1]);
-    return INITIAL_IDEAS.find((item) => item.id === id) ?? null;
-  });
+  const [viewingIdea, setViewingIdea] = useState<ContentIdea | null>(null);
+  const [editingIdea, setEditingIdea] = useState<ContentIdea | null>(null);
+  const addCatalogOption = async (kind: "campaign" | "pillar", name: string, brand: string) => {
+    const value = name.trim();
+    if (!value) return false;
+    if (kind === "campaign") {
+      if (catalog.campaigns.some((item) => item.brand === brand && item.name.toLowerCase() === value.toLowerCase())) return false;
+    } else {
+      if (catalog.pillars.some((item) => item.toLowerCase() === value.toLowerCase())) return false;
+    }
+    await createCatalogOption(kind, value, brand);
+    await refresh();
+    return true;
+  };
   const detailReturnIdeaRef = useRef<ContentIdea | null>(null);
   const [internalPageMode, setInternalPageMode] = useState<"list" | "create" | "edit" | "view">("list");
   const pageMode = mode ?? internalPageMode;
@@ -206,210 +196,110 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
     }
   };
 
-  const handleSaveDrawer = (
+  const handleSaveDrawer = async (
     draft: Partial<ContentIdea>,
     targetStatus?: IdeaStatus,
     reason?: string,
-  ): { ok: boolean; error?: string } => {
-    const now = new Date().toISOString();
-    if (editingIdea) {
-      const nextStatus = targetStatus ?? editingIdea.status;
-      setIdeas((prev) =>
-        prev.map((item) => {
-          if (item.id !== editingIdea.id) return item;
-          const changedFields = Object.entries(AUDIT_FIELD_LABELS)
-            .filter(([key]) =>
-              Object.prototype.hasOwnProperty.call(draft, key) &&
-              JSON.stringify(draft[key as keyof ContentIdea]) !== JSON.stringify(item[key as keyof ContentIdea]),
-            )
-            .map(([, label]) => label);
-          if (reason && reason !== item.statusReason) changedFields.push("alasan status");
-          const historyEvents: IdeaHistoryItem[] = [];
-          if (changedFields.length) {
-            historyEvents.push({
-              id: `h-${Date.now()}-edit`,
-              actor: currentRole,
-              action: "Detail ide diperbarui",
-              details: `Perubahan: ${changedFields.join(", ")}`,
-              kind: "edit",
-              timestamp: now,
-            });
-          }
-          if (nextStatus !== item.status) {
-            historyEvents.push({
-              id: `h-${Date.now()}-status`,
-              actor: currentRole,
-              action: `Status: ${item.status} → ${nextStatus}`,
-              details: reason || undefined,
-              kind: "status",
-              timestamp: now,
-            });
-          }
-          if (!historyEvents.length) return item;
-          return {
-            ...item,
-            ...draft,
-            status: nextStatus,
-            statusReason: reason ?? item.statusReason,
-            updatedAt: now,
-            history: [...item.history, ...historyEvents],
-          };
-        }),
-      );
-      toast.success(`Ide ${editingIdea.id} diperbarui`);
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const id = await saveIdea({ ...draft, status: targetStatus ?? draft.status ?? editingIdea?.status ?? "Draft", statusReason: reason ?? draft.statusReason }, profile, editingIdea?.id);
+      const updated = await refresh();
+      setEditingIdea(updated.find((idea) => idea.id === id) ?? null);
+      setViewingIdea((current) => current?.id === id ? updated.find((idea) => idea.id === id) ?? null : current);
+      toast.success(`Ide ${id} berhasil disimpan`);
       return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "Gagal menyimpan ide." };
     }
-
-    const nextNum = ideas.length + 1;
-    const id = `IDE-${String(nextNum).padStart(4, "0")}`;
-    const newIdea: ContentIdea = {
-      id,
-      title: draft.title ?? "",
-      brand: draft.brand ?? "",
-      pillar: draft.pillar,
-      platforms: draft.platforms ?? [],
-      format: draft.format,
-      priority: draft.priority,
-      objective: draft.objective,
-      campaign: draft.campaign,
-      source: draft.source,
-      tags: draft.tags ?? [],
-      hook: draft.hook,
-      angle: draft.angle,
-      cta: draft.cta,
-      referenceLinks: draft.referenceLinks ?? [],
-      pic: draft.pic,
-      targetDate: draft.targetDate,
-      relevanceScore: draft.relevanceScore,
-      impactScore: draft.impactScore,
-      easeScore: draft.easeScore,
-      status: targetStatus ?? "Draft",
-      statusReason: reason,
-      isArchived: false,
-      createdBy: "Naufal",
-      createdAt: now,
-      updatedAt: now,
-      comments: [],
-      history: [
-        {
-          id: `h-${Date.now()}`,
-          actor: currentRole,
-          action: `Membuat ide (${targetStatus ?? "Draft"})`,
-          kind: "activity",
-          timestamp: now,
-        },
-      ],
-    };
-    setIdeas((prev) => [newIdea, ...prev]);
-    toast.success(`Ide ${id} berhasil ditambahkan`);
-    return { ok: true };
   };
 
-  const handleConvert = (idea: ContentIdea) => {
-    if (idea.status !== "Disetujui" || idea.linkedContentId) return;
-    const now = new Date().toISOString();
-    const contentId = `KNT-${String(Math.floor(100 + Math.random() * 900))}`;
-    setIdeas((prev) =>
-      prev.map((item) =>
-        item.id === idea.id
-          ? {
-              ...item,
-              status: "Jadi Konten",
-              linkedContentId: contentId,
-              updatedAt: now,
-              history: [
-                ...item.history,
-                {
-                  id: `h-${Date.now()}`,
-                  actor: "Sistem",
-                  action: `Dikonversi menjadi Konten ${contentId}`,
-                  details: "Status: Disetujui → Jadi Konten",
-                  kind: "status",
-                  timestamp: now,
-                },
-              ],
-            }
-          : item,
-      ),
-    );
-    toast.success(`Ide ${idea.id} berhasil dikonversi menjadi ${contentId}`);
+  const handleConvert = async (idea: ContentIdea) => {
+    if (idea.status !== "Disetujui" || idea.linkedContentId || currentRole !== "Approver") return;
+    try {
+      const contentId = `KNT-${Date.now()}`;
+      await saveIdea({ ...idea, status: "Jadi Konten", linkedContentId: contentId }, profile, idea.id);
+      await refresh();
+      toast.success(`Ide ${idea.id} berhasil dikonversi menjadi ${contentId}`);
+    } catch (error) { toast.danger(error instanceof Error ? error.message : "Gagal mengonversi ide."); }
   };
 
-  const handleDuplicate = (idea: ContentIdea) => {
-    const now = new Date().toISOString();
-    const id = `IDE-${String(ideas.length + 1).padStart(4, "0")}`;
-    const copy: ContentIdea = {
-      ...idea,
-      id,
-      title: `${idea.title} (Salinan)`,
-      status: "Draft",
-      linkedContentId: undefined,
-      createdAt: now,
-      updatedAt: now,
-      comments: [],
-      history: [{ id: `h-${Date.now()}`, actor: currentRole, action: `Duplikat dari ${idea.id}`, kind: "activity", timestamp: now }],
-    };
-    setIdeas((prev) => [copy, ...prev]);
-    toast.success(`Ide diduplikasi menjadi ${id}`);
+  const handleDuplicate = async (idea: ContentIdea) => {
+    try {
+      const id = await saveIdea({ ...idea, title: `${idea.title} (Salinan)`, status: "Draft", linkedContentId: undefined }, profile);
+      if (idea.storyboardFrames?.length) await replaceStoryboard(id, idea.storyboardFrames);
+      await refresh();
+      toast.success(`Ide diduplikasi menjadi ${id}`);
+    } catch (error) { toast.danger(error instanceof Error ? error.message : "Gagal menduplikasi ide."); }
   };
 
-  const handleDelete = (idea: ContentIdea) => {
-    setIdeas((prev) => prev.filter((item) => item.id !== idea.id));
-    setSelectedIds((prev) => prev.filter((id) => id !== idea.id));
-    toast.success(`Ide ${idea.id} dihapus`);
+  const handleDelete = async (idea: ContentIdea) => {
+    try {
+      await deleteIdeas([idea.id]);
+      setSelectedIds((prev) => prev.filter((id) => id !== idea.id));
+      await refresh();
+      toast.success(`Ide ${idea.id} dihapus`);
+    } catch (error) { toast.danger(error instanceof Error ? error.message : "Gagal menghapus ide."); }
   };
 
-  const handleBulkDelete = () => {
-    const count = selectedIds.length;
-    setIdeas((prev) => prev.filter((item) => !selectedIds.includes(item.id)));
-    setSelectedIds([]);
-    toast.success(`${count} ide dihapus`);
+  const handleBulkDelete = async () => {
+    try {
+      const count = selectedIds.length;
+      await deleteIdeas(selectedIds);
+      setSelectedIds([]);
+      await refresh();
+      toast.success(`${count} ide dihapus`);
+    } catch (error) { toast.danger(error instanceof Error ? error.message : "Gagal menghapus ide."); }
   };
 
-  const applyBulkUpdate = (
-    changes: Partial<Pick<ContentIdea, "status" | "pic" | "priority">>,
-    kind: NonNullable<IdeaHistoryItem["kind"]>,
-    describe: (idea: ContentIdea) => string,
-  ) => {
-    const now = new Date().toISOString();
-    const changedCount = ideas.filter(
-      (idea) =>
-        selectedIds.includes(idea.id) &&
-        Object.entries(changes).some(([key, value]) => idea[key as keyof typeof changes] !== value),
-    ).length;
-    setIdeas((prev) =>
-      prev.map((idea) => {
-        if (!selectedIds.includes(idea.id)) return idea;
-        const hasChange = Object.entries(changes).some(
-          ([key, value]) => idea[key as keyof typeof changes] !== value,
-        );
-        if (!hasChange) return idea;
-        return {
-          ...idea,
-          ...changes,
-          updatedAt: now,
-          history: [
-            ...idea.history,
-            {
-              id: `h-${Date.now()}-${idea.id}`,
-              actor: currentRole,
-              action: describe(idea),
-              kind,
-              timestamp: now,
-            },
-          ],
-        };
-      }),
-    );
-    setSelectedIds([]);
-    return changedCount;
+  const applyBulkUpdate = async (changes: Partial<Pick<ContentIdea, "status" | "pic" | "priority">>) => {
+    try {
+      const count = selectedIds.length;
+      await updateIdeas(selectedIds, changes);
+      setSelectedIds([]);
+      await refresh();
+      return count;
+    } catch (error) {
+      toast.danger(error instanceof Error ? error.message : "Gagal memperbarui ide.");
+      return 0;
+    }
+  };
+
+  const handleAddComment = async (ideaId: string, text: string) => {
+    try {
+      await addComment(ideaId, text, profile);
+      await refresh();
+    } catch (error) { toast.danger(error instanceof Error ? error.message : "Gagal menambahkan komentar."); }
+  };
+
+  const handleAddMaster = async (kind: "brand" | "pic") => {
+    const value = (kind === "brand" ? newBrand : newPic).trim();
+    if (!value) return;
+    const existing = kind === "brand" ? catalog.brands : catalog.pics;
+    if (existing.some((item) => item.toLowerCase() === value.toLowerCase())) {
+      toast.danger(`${kind === "brand" ? "Brand" : "PIC"} sudah ada.`);
+      return;
+    }
+    setMasterSaving(true);
+    try {
+      await addMasterRecord(kind, value);
+      await refresh();
+      if (kind === "brand") setNewBrand(""); else setNewPic("");
+      toast.success(`${kind === "brand" ? "Brand" : "PIC"} ditambahkan`);
+    } catch (error) { toast.danger(error instanceof Error ? error.message : "Gagal menambahkan pilihan."); }
+    finally { setMasterSaving(false); }
   };
 
   if (pageMode === "view") {
     return (
       <IdeaDetailPage
         idea={viewingIdea}
+        onSaveStoryboard={async (ideaId, frames) => {
+          await replaceStoryboard(ideaId, frames);
+          await refresh();
+          toast.success("Storyboard tersimpan");
+        }}
         currentRole={currentRole}
+        currentUserName={profile.name}
         onBack={() => {
           setViewingIdea(null);
           setPageMode("list");
@@ -423,45 +313,7 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
         onConvert={handleConvert}
         onDuplicate={handleDuplicate}
         onDelete={(idea) => setDeleteTarget(idea)}
-        onAddComment={(ideaId, text) => {
-          const now = new Date().toISOString();
-          setIdeas((prev) =>
-            prev.map((item) =>
-              item.id === ideaId
-                ? {
-                    ...item,
-                    comments: [
-                      ...item.comments,
-                      {
-                        id: `c-${Date.now()}`,
-                        author: "Naufal",
-                        role: currentRole,
-                        text,
-                        createdAt: now,
-                      },
-                    ],
-                  }
-                : item,
-            ),
-          );
-          setViewingIdea((prev) =>
-            prev && prev.id === ideaId
-              ? {
-                  ...prev,
-                  comments: [
-                    ...prev.comments,
-                    {
-                      id: `c-${Date.now()}`,
-                      author: "Naufal",
-                      role: currentRole,
-                      text,
-                      createdAt: now,
-                    },
-                  ],
-                }
-              : prev,
-          );
-        }}
+        onAddComment={handleAddComment}
       />
     );
   }
@@ -470,6 +322,8 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
     return (
       <CreateIdeaPage
         existingIdeas={ideas}
+        catalog={catalog}
+        onAddCatalogOption={addCatalogOption}
         currentRole={currentRole}
         initialIdea={editingIdea}
         onBack={() => {
@@ -483,8 +337,8 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
           }
           setPageMode("list");
         }}
-        onSave={(draft, targetStatus) => {
-          const result = handleSaveDrawer(draft, targetStatus);
+        onSave={async (draft, targetStatus) => {
+          const result = await handleSaveDrawer(draft, targetStatus);
           if (result.ok && editingIdea) {
             detailReturnIdeaRef.current = {
               ...editingIdea,
@@ -507,6 +361,7 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
 
   return (
     <section className="space-y-6">
+      {loadError ? <div role="alert" className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{loadError} <Button size="sm" variant="ghost" onPress={() => void refresh().catch(() => {})}>Coba lagi</Button></div> : null}
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -522,7 +377,23 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
             Tangkap, lengkapi, nilai, dan pilih ide konten sebelum masuk tahap produksi.
           </p>
         </div>
+        {currentRole !== "Pengusul" ? <Button variant="secondary" size="sm" onPress={() => setShowMasterData((value) => !value)}>
+          {showMasterData ? "Tutup pilihan" : "Kelola Brand & PIC"}
+        </Button> : null}
       </div>
+
+      {showMasterData && currentRole !== "Pengusul" ? <Card className="grid gap-5 p-5 sm:grid-cols-2">
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-foreground">Brand</h2>
+          <p className="text-xs text-muted">Tersedia: {catalog.brands.join(", ") || "belum ada"}</p>
+          <div className="flex gap-2"><Input aria-label="Nama brand baru" value={newBrand} onChange={(event) => setNewBrand(event.target.value)} placeholder="Nama brand baru" /><Button variant="primary" size="sm" isDisabled={masterSaving || !newBrand.trim()} onPress={() => void handleAddMaster("brand")}>Tambah</Button></div>
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-foreground">PIC</h2>
+          <p className="text-xs text-muted">PIC baru dapat ditugaskan ke ide; akun login dibuat terpisah.</p>
+          <div className="flex gap-2"><Input aria-label="Nama PIC baru" value={newPic} onChange={(event) => setNewPic(event.target.value)} placeholder="Nama PIC baru" /><Button variant="primary" size="sm" isDisabled={masterSaving || !newPic.trim()} onPress={() => void handleAddMaster("pic")}>Tambah</Button></div>
+        </div>
+      </Card> : null}
 
       {/* 6 Summary Cards */}
       <SummaryCards
@@ -533,7 +404,9 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
 
       {/* Toolbar, Search, Filter & Bulk Actions */}
       <IdeaToolbar
+        currentRole={currentRole}
         totalCount={filteredIdeas.length}
+        catalog={catalog}
         filters={filters}
         onChangeFilters={(next) => {
           setFilters((p) => ({ ...p, ...next }));
@@ -553,20 +426,9 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
           );
         }}
         selectedCount={selectedIds.length}
-        onBulkStatus={(status) => {
-          const count = applyBulkUpdate({ status }, "status", (idea) => `Status: ${idea.status} → ${status}`);
-          toast.success(`Status ${count} ide diubah ke ${status}`);
-        }}
-        onBulkPic={(pic) => {
-          const count = applyBulkUpdate({ pic }, "edit", (idea) => `PIC: ${idea.pic || "Belum ditetapkan"} → ${pic}`);
-          toast.success(`PIC ${count} ide diubah ke ${pic}`);
-        }}
-        onBulkPriority={(priority: Priority) => {
-          const count = applyBulkUpdate({ priority }, "edit", (idea) => `Prioritas: ${idea.priority || "Belum ditetapkan"} → ${priority}`);
-          toast.success(
-            `Prioritas ${count} ide diubah ke ${priority}`,
-          );
-        }}
+        onBulkStatus={(status) => { void applyBulkUpdate({ status }).then((count) => { if (count) toast.success(`Status ${count} ide diubah ke ${status}`); }); }}
+        onBulkPic={(pic) => { void applyBulkUpdate({ pic }).then((count) => { if (count) toast.success(`PIC ${count} ide diubah ke ${pic}`); }); }}
+        onBulkPriority={(priority: Priority) => { void applyBulkUpdate({ priority }).then((count) => { if (count) toast.success(`Prioritas ${count} ide diubah ke ${priority}`); }); }}
         onBulkDelete={() => setBulkDeleteOpen(true)}
         onOpenNewIdea={() => {
           setEditingIdea(null);
@@ -580,6 +442,8 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
       {/* Main Table / Kanban */}
       {view === "table" ? (
       <IdeaTable
+        currentRole={currentRole}
+        currentUserName={profile.name}
         ideas={filteredIdeas}
         isLoading={isLoading}
         visibleColumns={visibleColumns}
@@ -633,52 +497,13 @@ export function BankIdePage({ mode, onModeChange }: BankIdePageProps = {}) {
       {/* Side Drawer Form */}
       <IdeaDetailDrawer
         isOpen={drawerOpen}
+        catalog={catalog}
         onOpenChange={setDrawerOpen}
         idea={editingIdea}
         existingIdeas={ideas}
         currentRole={currentRole}
         onSave={handleSaveDrawer}
-        onAddComment={(ideaId, text) => {
-          const now = new Date().toISOString();
-          setIdeas((prev) =>
-            prev.map((item) =>
-              item.id === ideaId
-                ? {
-                    ...item,
-                    comments: [
-                      ...item.comments,
-                      {
-                        id: `c-${Date.now()}`,
-                        author: "Naufal",
-                        role: currentRole,
-                        text,
-                        createdAt: now,
-                      },
-                    ],
-                  }
-                : item,
-            ),
-          );
-          if (editingIdea?.id === ideaId) {
-            setEditingIdea((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    comments: [
-                      ...prev.comments,
-                      {
-                        id: `c-${Date.now()}`,
-                        author: "Naufal",
-                        role: currentRole,
-                        text,
-                        createdAt: now,
-                      },
-                    ],
-                  }
-                : prev,
-            );
-          }
-        }}
+        onAddComment={handleAddComment}
         onConvert={handleConvert}
       />
 

@@ -3,10 +3,13 @@ import {
   Avatar,
   Breadcrumbs,
   Button,
-  Dropdown,
+  Description,
+  Label,
+  ListBox,
   Popover,
 } from "@heroui/react";
-import { Bell, Menu, Moon, PanelLeft, Search, Sun } from "lucide-react";
+import { Bell, LogOut, Menu, Moon, PanelLeft, Search, Sun } from "lucide-react";
+import { USER_AVATAR_IMAGES } from "../../data/userAvatarImages";
 import { SearchInput } from "../molecules";
 
 export interface BreadcrumbNode {
@@ -15,6 +18,9 @@ export interface BreadcrumbNode {
 }
 
 export interface NavbarHeaderProps {
+  userName?: string;
+  userRole?: string;
+  onSignOut?: () => void;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   isDark: boolean;
@@ -28,9 +34,12 @@ export interface NavbarHeaderProps {
 /**
  * Organism: NavbarHeader
  * Top bar dengan tombol collapse sidebar, breadcrumbs multi-level di kiri,
- * dan ikon Search, Notification Bell, Theme Toggle, serta single Avatar di kanan.
+ * dan ikon Search, Notification Bell, Theme Toggle, serta avatar akun di kanan.
  */
 export function NavbarHeader({
+  userName,
+  userRole,
+  onSignOut,
   searchQuery,
   onSearchChange,
   isDark,
@@ -45,6 +54,7 @@ export function NavbarHeader({
   ],
 }: NavbarHeaderProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
@@ -97,7 +107,7 @@ export function NavbarHeader({
           </Breadcrumbs>
         </div>
 
-        {/* Right: Search Icon, Notification Bell, Theme Toggle, Single Gradient Avatar */}
+        {/* Right: Search Icon, Notification Bell, Theme Toggle, Account Avatar */}
         <div className="flex items-center gap-1.5 sm:gap-2">
           {isSearchOpen ? (
             <SearchInput
@@ -153,31 +163,57 @@ export function NavbarHeader({
             )}
           </Button>
 
-          <Dropdown>
-            <Dropdown.Trigger aria-label="Profil pengguna" className="cursor-pointer rounded-full outline-none">
-              <Avatar size="sm" color="accent" className="h-8 w-8">
-                <Avatar.Image
-                  alt="Ahnafi Naufal"
-                  src="https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/purple.jpg"
-                />
-                <Avatar.Fallback>AN</Avatar.Fallback>
+          <Popover isOpen={isAccountOpen} onOpenChange={setIsAccountOpen}>
+            <Button isIconOnly variant="ghost" aria-label="Profil pengguna" className="h-9 w-9 rounded-full p-0">
+              <Avatar size="sm" className="h-8 w-8">
+                <Avatar.Image alt={userName ?? "Pengguna"} src={USER_AVATAR_IMAGES[userName ?? ""]} />
+                <Avatar.Fallback>{userName?.slice(0, 2).toUpperCase() ?? "AN"}</Avatar.Fallback>
               </Avatar>
-            </Dropdown.Trigger>
-            <Dropdown.Popover>
-              <Dropdown.Menu
+            </Button>
+            <Popover.Content placement="bottom end" className="w-72 p-2">
+              <Popover.Dialog aria-label="Menu akun" className="outline-none">
+                <div className="flex items-center gap-3 px-2 py-2">
+                  <Avatar size="sm" className="h-9 w-9">
+                    <Avatar.Image alt={userName ?? "Pengguna"} src={USER_AVATAR_IMAGES[userName ?? ""]} />
+                    <Avatar.Fallback>{userName?.slice(0, 2).toUpperCase() ?? "AN"}</Avatar.Fallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">{userName ?? "Profil"}</p>
+                    <p className="text-xs text-muted">{userRole ?? "Anggota tim"}</p>
+                  </div>
+                </div>
+                <ListBox
+                  aria-label="Pilihan akun"
+                  selectionMode="none"
+                  className="w-full"
                 onAction={(key) => {
+                    setIsAccountOpen(false);
                   if (key === "theme") onToggleDark(!isDark);
+                  if (key === "signout") onSignOut?.();
                 }}
-              >
-                <Dropdown.Item id="profile" textValue="Ahnafi Naufal">
-                  Ahnafi Naufal
-                </Dropdown.Item>
-                <Dropdown.Item id="theme" textValue="Toggle Theme">
-                  {isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-                </Dropdown.Item>
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
+                >
+                  <ListBox.Item id="theme" textValue="Ubah tema">
+                    <div className="flex h-8 items-start justify-center pt-px">
+                      {isDark ? <Sun className="size-4 shrink-0 text-muted" /> : <Moon className="size-4 shrink-0 text-muted" />}
+                    </div>
+                    <div className="flex flex-col">
+                      <Label>{isDark ? "Mode terang" : "Mode gelap"}</Label>
+                      <Description>Ubah tampilan ruang kerja</Description>
+                    </div>
+                  </ListBox.Item>
+                  <ListBox.Item id="signout" textValue="Keluar" variant="danger">
+                    <div className="flex h-8 items-start justify-center pt-px">
+                      <LogOut className="size-4 shrink-0 text-danger" />
+                    </div>
+                    <div className="flex flex-col">
+                      <Label>Keluar</Label>
+                      <Description>Akhiri sesi di perangkat ini</Description>
+                    </div>
+                  </ListBox.Item>
+                </ListBox>
+              </Popover.Dialog>
+            </Popover.Content>
+          </Popover>
         </div>
       </div>
     </header>

@@ -27,6 +27,7 @@ import {
   Smartphone,
   Sparkles,
 } from "lucide-react";
+import { USER_AVATAR_IMAGES } from "../../../data/userAvatarImages";
 import { COLUMNS_CONFIG } from "../mockData";
 import type {
   ColumnKey,
@@ -34,6 +35,7 @@ import type {
   ContentIdea,
   IdeaStatus,
   Priority,
+  UserRole,
 } from "../types";
 import {
   formatDateTime,
@@ -50,6 +52,8 @@ export type SortDirection = "asc" | "desc";
 const NO_SORT_COLUMN = "__no_sort__";
 
 interface IdeaTableProps {
+  currentRole: UserRole;
+  currentUserName: string;
   ideas: ContentIdea[];
   isLoading?: boolean;
   visibleColumns: ColumnKey[];
@@ -97,16 +101,9 @@ const FORMAT_ICON: Record<ContentFormat, typeof Clapperboard> = {
   "Video Panjang": Film,
 };
 
-/** Avatar gambar gradient (contoh Usage/Sizes docs HeroUI). */
-const PIC_IMAGE: Record<string, string> = {
-  Naufal: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/blue.jpg",
-  Rania: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/purple.jpg",
-  Dimas: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/orange.jpg",
-  Sinta: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/red.jpg",
-  Bima: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/green.jpg",
-};
-
 export function IdeaTable({
+  currentRole,
+  currentUserName,
   ideas,
   isLoading = false,
   visibleColumns,
@@ -304,6 +301,8 @@ export function IdeaTable({
                     </Table.Row>
                   ))
                 : pageIdeas.map((idea, index) => {
+                const canEdit = currentRole !== "Pengusul" || (idea.createdBy === currentUserName && ["Draft", "Revisi"].includes(idea.status));
+                const canDelete = currentRole !== "Pengusul" || (idea.createdBy === currentUserName && idea.status === "Draft");
                 const nearTarget = isNearTargetDate(
                   idea.targetDate,
                   idea.status,
@@ -358,6 +357,7 @@ export function IdeaTable({
                           variant="secondary"
                           className="rounded-full"
                           aria-label={`Edit ${idea.id}`}
+                          isDisabled={!canEdit}
                           onPress={() => onEdit(idea)}
                         >
                           <Edit3 className="h-3.5 w-3.5" />
@@ -389,6 +389,7 @@ export function IdeaTable({
                                 id="convert"
                                 textValue="Jadikan Konten"
                                 isDisabled={
+                                  currentRole !== "Approver" ||
                                   idea.status !== "Disetujui" ||
                                   Boolean(idea.linkedContentId)
                                 }
@@ -399,6 +400,7 @@ export function IdeaTable({
                               <Dropdown.Item
                                 id="delete"
                                 textValue="Hapus"
+                                isDisabled={!canDelete}
                                 variant="danger"
                                  className="text-danger"
                               >
@@ -555,7 +557,7 @@ function renderCustomCell(
       return idea.pic ? (
         <div className="flex items-center gap-2">
           <Avatar size="sm" className="h-6 w-6 text-[10px]">
-            <Avatar.Image alt={idea.pic} src={PIC_IMAGE[idea.pic]} />
+            <Avatar.Image alt={idea.pic} src={USER_AVATAR_IMAGES[idea.pic]} />
             <Avatar.Fallback>
               {idea.pic.slice(0, 2).toUpperCase()}
             </Avatar.Fallback>

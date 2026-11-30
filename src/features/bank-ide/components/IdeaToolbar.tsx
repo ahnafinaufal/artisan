@@ -20,16 +20,20 @@ import {
   Search,
   Table as TableIcon,
 } from "lucide-react";
-import { BRANDS, CAMPAIGNS, COLUMNS_CONFIG, PICS } from "../mockData";
+import { COLUMNS_CONFIG } from "../mockData";
+import type { IdeaCatalog } from "../catalog";
 import type {
   ColumnKey,
   IdeaFilters,
   IdeaStatus,
   PeriodFilter,
   Priority,
+  UserRole,
 } from "../types";
 
 interface IdeaToolbarProps {
+  currentRole: UserRole;
+  catalog: IdeaCatalog;
   totalCount: number;
   filters: IdeaFilters;
   onChangeFilters: (next: Partial<IdeaFilters>) => void;
@@ -63,10 +67,11 @@ const FORMATS = [
   "Story",
   "Video Panjang",
 ];
-const PILLARS = ["Edukasi", "Hiburan", "Promosi", "Interaksi"];
 const PRIORITIES: Priority[] = ["Tinggi", "Sedang", "Rendah"];
 
 export function IdeaToolbar({
+  currentRole,
+  catalog,
   totalCount,
   filters,
   onChangeFilters,
@@ -241,7 +246,7 @@ export function IdeaToolbar({
           <FilterSelect
             label="Brand"
             value={filters.brand}
-            options={BRANDS}
+            options={catalog.brands}
             onChange={(v) => onChangeFilters({ brand: v })}
           />
           <FilterSelect
@@ -253,7 +258,7 @@ export function IdeaToolbar({
           <FilterSelect
             label="Content Pillar"
             value={filters.pillar}
-            options={PILLARS}
+            options={catalog.pillars}
             onChange={(v) => onChangeFilters({ pillar: v })}
           />
           <FilterSelect
@@ -265,13 +270,13 @@ export function IdeaToolbar({
           <FilterSelect
             label="PIC"
             value={filters.pic}
-            options={PICS}
+            options={catalog.pics}
             onChange={(v) => onChangeFilters({ pic: v })}
           />
           <FilterSelect
             label="Campaign"
             value={filters.campaign}
-            options={CAMPAIGNS}
+            options={[...new Set(catalog.campaigns.filter((item) => filters.brand === "all" || item.brand === filters.brand).map((item) => item.name))]}
             onChange={(v) => onChangeFilters({ campaign: v })}
           />
           <div className="space-y-1">
@@ -324,7 +329,7 @@ export function IdeaToolbar({
       ) : null}
 
       {/* Baris 4: Bulk Actions Bar */}
-      {selectedCount > 0 ? (
+      {selectedCount > 0 && currentRole !== "Pengusul" ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/40 bg-accent/5 px-3 py-2">
           <span className="text-xs font-medium text-foreground">
             {selectedCount} ide dipilih
@@ -338,7 +343,7 @@ export function IdeaToolbar({
                 <Dropdown.Menu
                   onAction={(key) => onBulkStatus(String(key) as IdeaStatus)}
                 >
-                  {STATUSES.map((s) => (
+                  {STATUSES.filter((status) => currentRole === "Approver" || !["Disetujui", "Ditolak", "Jadi Konten"].includes(status)).map((s) => (
                     <Dropdown.Item key={s} id={s} textValue={s}>
                       {s}
                     </Dropdown.Item>
@@ -353,7 +358,7 @@ export function IdeaToolbar({
               </Button>
               <Dropdown.Popover>
                 <Dropdown.Menu onAction={(key) => onBulkPic(String(key))}>
-                  {PICS.map((p) => (
+                  {catalog.pics.map((p) => (
                     <Dropdown.Item key={p} id={p} textValue={p}>
                       {p}
                     </Dropdown.Item>
