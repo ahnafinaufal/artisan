@@ -9,7 +9,7 @@ export type IdeaStatus =
 
 export type UserRole = "Pengusul" | "Planner" | "Approver";
 
-export type ContentPillar = "Edukasi" | "Hiburan" | "Promosi" | "Interaksi";
+export type ContentPillar = string;
 
 export type Platform = "Instagram" | "TikTok" | "YouTube";
 
@@ -57,6 +57,23 @@ export interface IdeaHistoryItem {
   details?: string;
 }
 
+export interface IdeaStoryboardFrame {
+  id: string;
+  position: number;
+  startSecond: number;
+  endSecond: number;
+  label: string;
+  title: string;
+  visualDescription: string;
+  voTitle: string;
+  voScript: string;
+  shot: string;
+  camera: string;
+  audio: string;
+  imageUrl?: string;
+  imageAlt?: string;
+}
+
 export interface ContentIdea {
   id: string;
   title: string;
@@ -93,6 +110,7 @@ export interface ContentIdea {
   updatedAt: string; // ISO
   comments: IdeaComment[];
   history: IdeaHistoryItem[];
+  storyboardFrames?: IdeaStoryboardFrame[];
 }
 
 export type ColumnKey =

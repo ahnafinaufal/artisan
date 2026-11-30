@@ -23,11 +23,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { ConceptStoryboard } from "./components/ConceptStoryboard";
+import { StoryboardEditor } from "./components/StoryboardEditor";
 import { IdeaAuditTimeline } from "./components/IdeaAuditTimeline";
 import { PIC_IMAGE } from "./components/IdeaDetailDrawer";
 import { PlatformLogo } from "./components/PlatformLogo";
 import { ReferenceLinksCell } from "./components/ReferenceLinksCell";
-import type { ContentIdea, Platform, UserRole } from "./types";
+import type { ContentIdea, IdeaStoryboardFrame, Platform, UserRole } from "./types";
 import { formatDateTime } from "./utils";
 
 const FORMAT_ICON: Record<string, typeof Clapperboard> = {
@@ -52,25 +53,30 @@ function SectionHeading({ icon, title }: { icon: ReactNode; title: string }) {
 export interface IdeaDetailPageProps {
   idea: ContentIdea | null;
   currentRole: UserRole;
+  currentUserName: string;
   onBack: () => void;
   onEdit: (idea: ContentIdea) => void;
   onConvert: (idea: ContentIdea) => void;
   onDuplicate: (idea: ContentIdea) => void;
   onDelete: (idea: ContentIdea) => void;
   onAddComment: (ideaId: string, text: string) => void;
+  onSaveStoryboard: (ideaId: string, frames: IdeaStoryboardFrame[]) => Promise<void>;
 }
 
 export function IdeaDetailPage({
   idea,
   currentRole,
+  currentUserName,
   onBack,
   onEdit,
   onConvert,
   onDuplicate,
   onDelete,
   onAddComment,
+  onSaveStoryboard,
 }: IdeaDetailPageProps) {
   const [commentText, setCommentText] = useState("");
+  const [editingStoryboard, setEditingStoryboard] = useState(false);
 
   if (!idea) {
     return (
@@ -87,6 +93,8 @@ export function IdeaDetailPage({
   }
 
   const FormatIcon = idea.format ? FORMAT_ICON[idea.format] ?? Layers : Layers;
+  const canEdit = currentRole !== "Pengusul" || (idea.createdBy === currentUserName && ["Draft", "Revisi"].includes(idea.status));
+  const canDelete = currentRole !== "Pengusul" || (idea.createdBy === currentUserName && idea.status === "Draft");
 
   const submitComment = () => {
     const text = commentText.trim();
@@ -117,7 +125,7 @@ export function IdeaDetailPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" className="rounded-full" onPress={() => onEdit(idea)}>
+          <Button variant="secondary" size="sm" className="rounded-full" isDisabled={!canEdit} onPress={() => onEdit(idea)}>
             <Edit3 className="h-4 w-4" />
             Edit
           </Button>
@@ -125,7 +133,7 @@ export function IdeaDetailPage({
             variant="primary"
             size="sm"
             className="rounded-full"
-            isDisabled={idea.status !== "Disetujui" || Boolean(idea.linkedContentId)}
+            isDisabled={currentRole !== "Approver" || idea.status !== "Disetujui" || Boolean(idea.linkedContentId)}
             onPress={() => onConvert(idea)}
           >
             <Sparkles className="h-4 w-4" />
@@ -135,7 +143,7 @@ export function IdeaDetailPage({
             <Copy className="h-4 w-4" />
             Duplikat
           </Button>
-          <Button variant="danger-soft" size="sm" className="rounded-full" onPress={() => onDelete(idea)}>
+          <Button variant="danger-soft" size="sm" className="rounded-full" isDisabled={!canDelete} onPress={() => onDelete(idea)}>
             <Trash2 className="h-4 w-4" />
             Hapus
           </Button>
@@ -283,7 +291,24 @@ export function IdeaDetailPage({
             </div>
           </Card>
 
-          <ConceptStoryboard idea={idea} showScriptVoTabs />
+          <div className="space-y-3">
+            <div className="flex justify-end">
+              <Button variant="secondary" size="sm" isDisabled={!canEdit} onPress={() => setEditingStoryboard((value) => !value)}>
+                <Edit3 className="h-4 w-4" /> {editingStoryboard ? "Tutup editor" : "Edit storyboard"}
+              </Button>
+            </div>
+            {editingStoryboard ? (
+              <StoryboardEditor
+                key={idea.id}
+                idea={idea}
+                onSave={async (frames) => {
+                  await onSaveStoryboard(idea.id, frames);
+                  setEditingStoryboard(false);
+                }}
+                onCancel={() => setEditingStoryboard(false)}
+              />
+            ) : <ConceptStoryboard idea={idea} showScriptVoTabs />}
+          </div>
 
           <Card className="space-y-4 p-5">
             <SectionHeading icon={<MessageSquare className="h-4 w-4" />} title="Komentar" />

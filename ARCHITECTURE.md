@@ -65,3 +65,12 @@ Aplikasi menggunakan *section-based state routing* di `src/App.tsx` dan pemetaan
 3. Tambahkan union key ke `ActiveSection` dan entri ke `COMPONENT_SECTION_MAP` di `src/components/organisms/Sidebar.tsx`.
 4. Tambahkan entri ke `DETAIL_SECTION_MAP` di `src/components/organisms/ComponentCatalogSection.tsx`.
 5. Tambahkan import, entri `breadcrumbs`, dan conditional render di `src/App.tsx`.
+
+---
+
+## 6. Autentikasi dan Bank Ide
+- `src/features/auth/AuthGate.tsx` memulihkan sesi Supabase Auth, membaca profil aktif, lalu menampilkan login atau `App`.
+- `src/lib/supabase.ts` membuat klien browser dari URL dan publishable key di `.env.local`. Secret key tidak dikirim ke browser.
+- `src/features/bank-ide/repository.ts` memetakan tabel relasional Supabase ke `ContentIdea` dan menangani operasi ide, komentar, master data, serta storyboard.
+- `BankIdePage.tsx` memuat katalog opsi dan ide dari repository. `IdeaToolbar`, `CreateIdeaPage`, dan `IdeaDetailDrawer` menerima opsi dari parent; nama brand/PIC/campaign tidak lagi diambil dari mock data.
+- Hak akses ditegakkan oleh RLS Supabase berdasarkan `profiles.role`; UI menyesuaikan aksi yang tersedia untuk Pengusul, Planner, dan Approver.

@@ -20,7 +20,7 @@ import {
   Music2,
 } from "lucide-react";
 import { Timeline } from "../../../components/molecules/Timeline";
-import type { ContentIdea } from "../types";
+import type { ContentIdea, IdeaStoryboardFrame } from "../types";
 
 type FrameTone = "default" | "accent" | "success" | "warning";
 
@@ -311,6 +311,27 @@ function buildFrames(
   ];
 }
 
+export function getInitialStoryboardFrames(idea: Partial<ContentIdea>): IdeaStoryboardFrame[] {
+  const images = (BRAND_STORYBOARD[idea.brand ?? ""] ?? DEFAULT_STORYBOARD).images;
+  const ranges = [[0, 3], [3, 8], [8, 18], [18, 25]];
+  return buildFrames(idea, images).map((frame, index) => ({
+    id: crypto.randomUUID(),
+    position: index + 1,
+    startSecond: ranges[index][0],
+    endSecond: ranges[index][1],
+    label: frame.label,
+    title: frame.title,
+    visualDescription: frame.description,
+    voTitle: frame.voTitle,
+    voScript: frame.voDescription,
+    shot: frame.shot,
+    camera: frame.camera,
+    audio: frame.audio,
+    imageUrl: frame.image.src,
+    imageAlt: frame.image.alt,
+  }));
+}
+
 function StoryboardHeading({
   compact,
   note,
@@ -358,7 +379,7 @@ function FrameThumb({ src, alt }: FrameImage) {
 
   return (
     <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-surface-secondary">
-      {failed ? (
+      {failed || !src ? (
         <div className="flex h-full w-full items-center justify-center text-muted">
           <ImageIcon className="h-4 w-4" />
         </div>
@@ -457,7 +478,26 @@ export function ConceptStoryboard({
   className = "",
 }: ConceptStoryboardProps) {
   const storyboard = BRAND_STORYBOARD[idea?.brand ?? ""] ?? DEFAULT_STORYBOARD;
-  const frames = buildFrames(idea, storyboard.images);
+  const frames = idea?.storyboardFrames?.length
+    ? [...idea.storyboardFrames].sort((a, b) => a.position - b.position).map((frame, index): StoryboardFrame => ({
+        id: frame.id,
+        time: `${frame.startSecond}–${frame.endSecond} dtk`,
+        label: frame.label,
+        title: frame.title,
+        description: frame.visualDescription,
+        voTitle: frame.voTitle,
+        voDescription: frame.voScript,
+        shot: frame.shot,
+        camera: frame.camera,
+        audio: frame.audio,
+        status: index === 0 ? "current" : "default",
+        tone: index === 0 ? "accent" : "default",
+        image: { src: frame.imageUrl ?? "", alt: frame.imageAlt ?? frame.title },
+      }))
+    : buildFrames(idea, storyboard.images);
+  const duration = idea?.storyboardFrames?.length
+    ? Math.max(...idea.storyboardFrames.map((frame) => frame.endSecond))
+    : 25;
   const aspect = getAspect(idea?.format);
   const formatLabel = idea?.format ?? "Reels/Short";
 
@@ -468,7 +508,7 @@ export function ConceptStoryboard({
     const lines = [
       `# Konsep Visual / Storyboard — ${idea?.title ?? "Storyboard"}`,
       "",
-      `**Brand:** ${idea?.brand ?? "-"} · **Format:** ${formatLabel} · ${frames.length} frame · 25 detik · ${aspect}`,
+      `**Brand:** ${idea?.brand ?? "-"} · **Format:** ${formatLabel} · ${frames.length} frame · ${duration} detik · ${aspect}`,
       "",
       ...frames.flatMap((frame, index) => [
         `## Frame ${index + 1} · ${frame.time} · ${frame.label}`,
@@ -526,7 +566,7 @@ export function ConceptStoryboard({
 </head>
 <body>
   <h1>${escapeHtml(idea?.title ?? "Konsep Visual / Storyboard")}</h1>
-  <p class="meta">${escapeHtml(idea?.brand ?? "-")} · ${escapeHtml(formatLabel)} · ${frames.length} frame · 25 detik · ${escapeHtml(aspect)}</p>
+  <p class="meta">${escapeHtml(idea?.brand ?? "-")} · ${escapeHtml(formatLabel)} · ${frames.length} frame · ${duration} detik · ${escapeHtml(aspect)}</p>
   ${frameSections}
 </body>
 </html>`;
@@ -552,7 +592,7 @@ export function ConceptStoryboard({
             <StoryboardHeading compact={compact} note={storyboard.note} />
             <div className="flex flex-wrap items-center gap-2">
               <Chip size="sm" variant="soft" color="accent">{formatLabel}</Chip>
-              <span className="text-[11px] text-muted">4 frame · 25 detik · {aspect}</span>
+              <span className="text-[11px] text-muted">{frames.length} frame · {duration} detik · {aspect}</span>
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
@@ -637,7 +677,7 @@ export function ConceptStoryboard({
             <StoryboardHeading compact={compact} note={storyboard.note} />
             <div className="flex flex-wrap items-center gap-2">
               <Chip size="sm" variant="soft" color="accent">{formatLabel}</Chip>
-              <span className="text-[11px] text-muted">4 frame · 25 detik · {aspect}</span>
+              <span className="text-[11px] text-muted">{frames.length} frame · {duration} detik · {aspect}</span>
             </div>
           </div>
           <StoryboardTimeline frames={frames} mode="concept" className="p-4 sm:p-5" />
