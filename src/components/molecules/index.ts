@@ -2,6 +2,7 @@ export * from "./AvatarStack";
 export * from "./ButtonToolbar";
 export * from "./ChartTooltip";
 export * from "./ComponentPreview";
+export * from "./ContentApprovalCard";
 export * from "./FormField";
 export * from "./KPI";
 export * from "./ProMolecules";

@@ -3,6 +3,7 @@ import {
   COMPONENT_SECTION_MAP,
   type ActiveSection,
 } from "./components/organisms/Sidebar";
+import { HEROUI_COMPONENTS } from "./data/componentsCatalog";
 
 export type BankIdeMode = "list" | "create" | "edit" | "view";
 
@@ -24,6 +25,7 @@ const componentSections = new Set<ActiveSection>([
 export function pathForSection(section: ActiveSection, componentName?: string | null): string {
   if (section === "dashboard") return "/workspace";
   if (section === "bank-ide") return "/workspace/bank-ide";
+  if (section === "instagram-settings") return "/workspace/settings/instagram";
   if (section === "catalog") return "/components";
   if (section === "component-detail" && componentName) {
     return `/components/detail/${encodeURIComponent(componentName)}`;
@@ -44,6 +46,10 @@ export function parseAppRoute(pathname: string): AppRoute {
     ? `/workspace${pathname}`
     : pathname;
 
+  if (path === "/" || path === "/workspace" || path === "/workspace/") {
+    return { section: "dashboard", bankIdeMode: "list", componentName: null, path: "/workspace" };
+  }
+
   if (path === "/workspace/bank-ide" || path === "/workspace/bank-ide/create") {
     return {
       section: "bank-ide",
@@ -51,6 +57,10 @@ export function parseAppRoute(pathname: string): AppRoute {
       componentName: null,
       path,
     };
+  }
+
+  if (path === "/workspace/settings/instagram") {
+    return { section: "instagram-settings", bankIdeMode: "list", componentName: null, path };
   }
 
   if (/^\/workspace\/bank-ide\/(edit|view)\/[^/]+$/.test(path)) {
@@ -67,7 +77,15 @@ export function parseAppRoute(pathname: string): AppRoute {
   }
 
   if (path.startsWith("/components/detail/")) {
-    const componentName = decodeURIComponent(path.slice("/components/detail/".length));
+    let componentName: string;
+    try {
+      componentName = decodeURIComponent(path.slice("/components/detail/".length));
+    } catch {
+      return { section: "route-error", bankIdeMode: "list", componentName: null, path };
+    }
+    if (!HEROUI_COMPONENTS.some((component) => component.name === componentName)) {
+      return { section: "route-error", bankIdeMode: "list", componentName: null, path };
+    }
     return {
       section: "component-detail",
       bankIdeMode: "list",
@@ -88,5 +106,5 @@ export function parseAppRoute(pathname: string): AppRoute {
     }
   }
 
-  return { section: "dashboard", bankIdeMode: "list", componentName: null, path: "/workspace" };
+  return { section: "route-error", bankIdeMode: "list", componentName: null, path };
 }

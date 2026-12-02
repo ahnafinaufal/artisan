@@ -1,10 +1,16 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Drawer, Toast } from "@heroui/react";
 import { BankIdePage } from "./features/bank-ide/BankIdePage";
-import type { AppProfile } from "./features/auth/AuthGate";
+import { getAppBreadcrumbs } from "./appBreadcrumbs";
+import { NotFound } from "./components/ui/not-found";
+import type { AppProfile } from "./features/auth/types";
+import { WorkspaceDashboard } from "./features/workspace/WorkspaceDashboard";
+import { InstagramSettingsPage } from "./features/instagram/InstagramSettingsPage";
 import {
   ActivityHeatmapShowcaseSection,
   AccordionShowcaseSection,
+  AIAgentActivityShowcaseSection,
+  AIResponseShowcaseSection,
   AlertDialogShowcaseSection,
   AlertShowcaseSection,
   AutocompleteShowcaseSection,
@@ -18,6 +24,7 @@ import {
   CalendarShowcaseSection,
   CardShowcaseSection,
   ChartsShowcaseSection,
+  ChatShowcaseSection,
   CheckboxGroupShowcaseSection,
   CheckboxShowcaseSection,
   ChipShowcaseSection,
@@ -46,6 +53,7 @@ import {
   ErrorMessageShowcaseSection,
   FieldErrorShowcaseSection,
   FieldsetShowcaseSection,
+  FloatingAiChat,
   FormShowcaseSection,
   FunnelChartShowcaseSection,
   InputGroupShowcaseSection,
@@ -64,12 +72,15 @@ import {
   ModalShowcaseSection,
   NavbarHeader,
   NumberFieldShowcaseSection,
+  NotFoundShowcaseSection,
   PaginationShowcaseSection,
   PopoverShowcaseSection,
+  PromptInputShowcaseSection,
   ProgressBarShowcaseSection,
   ProgressCircleShowcaseSection,
   RadioGroupShowcaseSection,
   RangeCalendarShowcaseSection,
+  SchedulePlannerShowcaseSection,
   ScrollShadowShowcaseSection,
   SearchFieldShowcaseSection,
   SelectShowcaseSection,
@@ -96,7 +107,6 @@ import {
   TooltipShowcaseSection,
   TypographyShowcaseSection,
   type ActiveSection,
-  WorkspaceDashboard,
 } from "./components/organisms";
 import type { AtomicLevel, ComponentCategory } from "./data/componentsCatalog";
 import { parseAppRoute, pathForBankIdeMode, pathForSection } from "./navigation";
@@ -196,266 +206,30 @@ export function App({ profile, onSignOut }: { profile: AppProfile; onSignOut: ()
     }
   };
 
-  const breadcrumbs = [
-    {
-      label: "Home",
-      onPress: () => handleSelectSection("dashboard"),
-    },
-    ...(activeSection === "dashboard" || activeSection === "bank-ide"
-      ? []
-      : [{
-          label: "Design System",
-          onPress: () => {
-            handleSelectSection("catalog");
-            setSelectedCategory("all");
-            setSelectedLevel("all");
-          },
-        }]),
-    ...(activeSection === "dashboard" ? [{ label: "Dashboard" }] : []),
-    ...(activeSection === "bank-ide"
-      ? isViewIdeaRoute
-        ? [
-            {
-              label: "Bank Ide Konten",
-              onPress: () => handleBankIdeModeChange("list"),
-            },
-            { label: "Detail Konten" },
-          ]
-        : isEditIdeaRoute
-        ? [
-            {
-              label: "Bank Ide Konten",
-              onPress: () => handleBankIdeModeChange("list"),
-            },
-            { label: "Edit Konten" },
-          ]
-        : isCreateIdeaRoute
-        ? [
-            {
-              label: "Bank Ide Konten",
-              onPress: () => handleBankIdeModeChange("list"),
-            },
-            { label: "Form Create" },
-          ]
-        : [{ label: "Bank Ide Konten" }]
-      : activeSection === "overview"
-      ? [{ label: "Atomic Overview" }]
-      : activeSection === "playground"
-        ? [{ label: "Interactive Playground" }]
-        : activeSection === "alert"
-          ? [{ label: "Alert" }]
-          : activeSection === "avatar"
-          ? [{ label: "Avatar" }]
-          : activeSection === "avatar-group"
-            ? [{ label: "AvatarGroup" }]
-            : activeSection === "badge"
-              ? [{ label: "Badge" }]
-              : activeSection === "button"
-                ? [{ label: "Button" }]
-                : activeSection === "button-group"
-                  ? [{ label: "ButtonGroup" }]
-                  : activeSection === "checkbox"
-                  ? [{ label: "Checkbox" }]
-                  : activeSection === "checkbox-group"
-                    ? [{ label: "CheckboxGroup" }]
-                    : activeSection === "close-button"
-                  ? [{ label: "CloseButton" }]
-                    : activeSection === "toggle-button"
-                      ? [{ label: "ToggleButton" }]
-                      : activeSection === "toggle-button-group"
-                        ? [{ label: "ToggleButtonGroup" }]
-                        : activeSection === "slider"
-                          ? [{ label: "Slider" }]
-                          : activeSection === "meter"
-                            ? [{ label: "Meter" }]
-                            : activeSection === "progress-bar"
-                              ? [{ label: "ProgressBar" }]
-                              : activeSection === "progress-circle"
-                                ? [{ label: "ProgressCircle" }]
-                                : activeSection === "scroll-shadow"
-                                  ? [{ label: "ScrollShadow" }]
-                                  : activeSection === "skeleton"
-                                    ? [{ label: "Skeleton" }]
-                                    : activeSection === "spinner"
-                                      ? [{ label: "Spinner" }]
-                                      : activeSection === "card"
-                                        ? [{ label: "Card" }]
-                                        : activeSection === "kbd"
-                                          ? [{ label: "Kbd" }]
-                                          : activeSection === "separator"
-                                            ? [{ label: "Separator" }]
-                                            : activeSection === "surface"
-                                              ? [{ label: "Surface" }]
-                                              : activeSection === "toolbar"
-                                                ? [{ label: "Toolbar" }]
-                                                : activeSection === "typography"
-                                                  ? [{ label: "Typography" }]
-                                                  : activeSection === "accordion"
-                                                    ? [{ label: "Accordion" }]
-                                                    : activeSection === "breadcrumbs"
-                                                      ? [{ label: "Breadcrumbs" }]
-                                                      : activeSection === "disclosure"
-                                                        ? [{ label: "Disclosure" }]
-                                                        : activeSection === "disclosure-group"
-                                                          ? [{ label: "DisclosureGroup" }]
-                                                          : activeSection === "link"
-                                                            ? [{ label: "Link" }]
-                                                            : activeSection === "pagination"
-                                                              ? [{ label: "Pagination" }]
-                                                              : activeSection === "alert-dialog"
-                                                                ? [{ label: "AlertDialog" }]
-                                                                : activeSection === "drawer"
-                                                                  ? [{ label: "Drawer" }]
-                                                                  : activeSection === "dropdown"
-                                                                    ? [{ label: "Dropdown" }]
-                                                                    : activeSection === "list-box"
-                                                                      ? [{ label: "ListBox" }]
-                                                                      : activeSection === "modal"
-                                                                        ? [{ label: "Modal" }]
-                                                                        : activeSection === "popover"
-                                                                          ? [{ label: "Popover" }]
-                                                                          : activeSection === "sheet"
-                                                                            ? [{ label: "Sheet" }]
-                                                                            : activeSection === "tag-group"
-                                                                              ? [{ label: "TagGroup" }]
-                                                                              : activeSection === "toast"
-                                                                                ? [{ label: "Toast" }]
-                                                                                : activeSection === "tooltip"
-                                                                                  ? [{ label: "Tooltip" }]
-                                                                                  : activeSection === "description"
-                                                                                    ? [{ label: "Description" }]
-                                                                                    : activeSection === "error-message"
-                                                                                      ? [{ label: "ErrorMessage" }]
-                                                                                      : activeSection === "field-error"
-                                                                                        ? [{ label: "FieldError" }]
-                                                                                        : activeSection === "fieldset"
-                                                                                          ? [{ label: "Fieldset" }]
-                                                                                          : activeSection === "form"
-                                                                                            ? [{ label: "Form" }]
-                                                                                            : activeSection === "input"
-                                                                                              ? [{ label: "Input" }]
-                                                                                              : activeSection === "input-group"
-                                                                                                ? [{ label: "InputGroup" }]
-                                                                                                : activeSection === "input-otp"
-                                                                                                  ? [{ label: "InputOTP" }]
-                                                                                                  : activeSection === "label"
-                                                                                                    ? [{ label: "Label" }]
-                                                                                                    : activeSection === "number-field"
-                                                                                                      ? [{ label: "NumberField" }]
-                                                                                                      : activeSection === "radio-group"
-                                                                                                        ? [{ label: "RadioGroup" }]
-                                                                                                        : activeSection === "search-field"
-                                                                                                          ? [{ label: "SearchField" }]
-                                                                                                          : activeSection === "text-area"
-                                                                                                            ? [{ label: "TextArea" }]
-                                                                                                            : activeSection === "text-field"
-                                                                                                              ? [{ label: "TextField" }]
-                                                                                                              : activeSection === "autocomplete"
-                                                                                                                ? [{ label: "Autocomplete" }]
-                                                                                                                : activeSection === "combo-box"
-                                                                                                                  ? [{ label: "ComboBox" }]
-                                                                                                                  : activeSection === "select"
-                                                                                                                    ? [{ label: "Select" }]
-                                                                                                                    : activeSection === "calendar"
-                                                                                                                      ? [{ label: "Calendar" }]
-                                                                                                                      : activeSection === "date-field"
-                                                                                                                        ? [{ label: "DateField" }]
-                                                                                                                        : activeSection === "date-picker"
-                                                                                                                          ? [{ label: "DatePicker" }]
-                                                                                                                          : activeSection === "date-range-picker"
-                                                                                                                            ? [{ label: "DateRangePicker" }]
-                                                                                                                            : activeSection === "range-calendar"
-                                                                                                                              ? [{ label: "RangeCalendar" }]
-                                                                                                                                                             : activeSection === "time-field"
-                                                                                                                                ? [{ label: "TimeField" }]
-                                                                                                                                : activeSection === "color-area"
-                                                                                                                                  ? [{ label: "ColorArea" }]
-                                                                                                                                  : activeSection === "color-field"
-                                                                                                                                    ? [{ label: "ColorField" }]
-                                                                                                                                    : activeSection === "color-picker"
-                                                                                                                                      ? [{ label: "ColorPicker" }]
-                                                                                                                                      : activeSection === "color-slider"
-                                                                                                                                        ? [{ label: "ColorSlider" }]
-                                                                                                                                        : activeSection === "color-swatch"
-                                                                                                                                          ? [{ label: "ColorSwatch" }]
-                                                                                                                                          : activeSection === "color-swatch-picker"
-                                                                                                                                            ? [{ label: "ColorSwatchPicker" }]
-                                                                                                                                            : activeSection === "switch"
-                            ? [{ label: "Switch" }]
-                            : activeSection === "data-grid"
-                        ? [{ label: "DataGrid" }]
-                        : activeSection === "empty-state"
-                          ? [{ label: "EmptyState" }]
-                          : activeSection === "item-card"
-                            ? [{ label: "ItemCard" }]
-                            : activeSection === "kanban"
-                              ? [{ label: "Kanban" }]
-                              : activeSection === "table"
-                                ? [{ label: "Table" }]
-                                : activeSection === "tabs"
-                                  ? [{ label: "Tabs" }]
-                                  : activeSection === "timeline"
-                                  ? [{ label: "Timeline" }]
-          : activeSection === "kpi" || activeSection.startsWith("chart-")
-          ? [
-              {
-                label: "Charts & KPI",
-                onPress: () => handleSelectSection("kpi"),
-              },
-              {
-                label:
-                  activeSection === "kpi"
-                    ? "KPI"
-                    : activeSection === "chart-area"
-                      ? "AreaChart"
-                      : activeSection === "chart-activity-heatmap"
-                        ? "ActivityHeatmap"
-                      : activeSection === "chart-bar"
-                        ? "BarChart"
-                        : activeSection === "chart-line"
-                          ? "LineChart"
-                          : activeSection === "chart-composed"
-                            ? "ComposedChart"
-                            : activeSection === "chart-donut"
-                              ? "DonutChart"
-                              : activeSection === "chart-earnings"
-                                ? "Earnings"
-                                : activeSection === "chart-funnel"
-                                  ? "FunnelChart"
-                                  : activeSection === "chart-pie"
-                                    ? "PieChart"
-                              : activeSection === "chart-radar"
-                                ? "RadarChart"
-                                : activeSection === "chart-radial"
-                                  ? "RadialChart"
-                                  : "ChartTooltip",
-              },
-            ]
-          : [
-              {
-                label: "Components",
-                onPress: () => {
-                  handleSelectSection("catalog");
-                  setSelectedCategory("all");
-                  setSelectedLevel("all");
-                },
-              },
-              ...(selectedCategory !== "all"
-                ? [{ label: selectedCategory }]
-                : selectedLevel !== "all"
-                  ? [
-                      {
-                        label:
-                          selectedLevel === "atom"
-                            ? "Atoms"
-                            : selectedLevel === "molecule"
-                              ? "Molecules"
-                              : "Organisms",
-                      },
-                    ]
-                  : []),
-            ]),
-  ];
+  const breadcrumbs = getAppBreadcrumbs({
+    activeSection,
+    isViewIdeaRoute,
+    isEditIdeaRoute,
+    isCreateIdeaRoute,
+    selectedCategory,
+    selectedLevel,
+    handleSelectSection,
+    handleBankIdeModeChange,
+    setSelectedCategory,
+    setSelectedLevel,
+  });
+
+  if (activeSection === "route-error") {
+    return (
+      <main className="min-h-dvh bg-surface-secondary">
+        <NotFound
+          documentTitle="404 · Halaman tidak ditemukan"
+          showBack={false}
+          onAction={() => handleSelectSection("dashboard")}
+        />
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -530,6 +304,7 @@ export function App({ profile, onSignOut }: { profile: AppProfile; onSignOut: ()
                 onModeChange={handleBankIdeModeChange}
               />
             ) : null}
+            {activeSection === "instagram-settings" ? <InstagramSettingsPage profile={profile} /> : null}
             {activeSection === "overview" ? <TeamTableCard /> : null}
             {activeSection === "playground" ? <InteractivePlayground /> : null}
             {activeSection === "alert" ? <AlertShowcaseSection /> : null}
@@ -556,6 +331,7 @@ export function App({ profile, onSignOut }: { profile: AppProfile; onSignOut: ()
             {activeSection === "meter" ? <MeterShowcaseSection /> : null}
             {activeSection === "progress-bar" ? <ProgressBarShowcaseSection /> : null}
             {activeSection === "progress-circle" ? <ProgressCircleShowcaseSection /> : null}
+            {activeSection === "schedule-planner" ? <SchedulePlannerShowcaseSection /> : null}
             {activeSection === "scroll-shadow" ? <ScrollShadowShowcaseSection /> : null}
             {activeSection === "skeleton" ? <SkeletonShowcaseSection /> : null}
             {activeSection === "spinner" ? <SpinnerShowcaseSection /> : null}
@@ -578,7 +354,14 @@ export function App({ profile, onSignOut }: { profile: AppProfile; onSignOut: ()
             {activeSection === "dropdown" ? <DropdownShowcaseSection /> : null}
             {activeSection === "list-box" ? <ListBoxShowcaseSection /> : null}
             {activeSection === "modal" ? <ModalShowcaseSection /> : null}
+            {activeSection === "not-found" ? <NotFoundShowcaseSection /> : null}
             {activeSection === "popover" ? <PopoverShowcaseSection /> : null}
+            {activeSection === "prompt-input" ? <PromptInputShowcaseSection /> : null}
+            {activeSection === "ai-agent-activity" ? (
+              <AIAgentActivityShowcaseSection />
+            ) : null}
+            {activeSection === "ai-response" ? <AIResponseShowcaseSection /> : null}
+            {activeSection === "chat" ? <ChatShowcaseSection /> : null}
             {activeSection === "sheet" ? <SheetShowcaseSection /> : null}
             {activeSection === "tag-group" ? <TagGroupShowcaseSection /> : null}
             {activeSection === "toast" ? <ToastShowcaseSection /> : null}
@@ -656,6 +439,8 @@ export function App({ profile, onSignOut }: { profile: AppProfile; onSignOut: ()
           </main>
         </div>
       </div>
+
+      <FloatingAiChat />
     </div>
   );
 }

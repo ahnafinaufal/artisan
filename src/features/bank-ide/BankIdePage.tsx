@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertDialog, Button, Card, Chip, Input, toast } from "@heroui/react";
 import { COLUMNS_CONFIG } from "./mockData";
 import { DEFAULT_CATALOG, type IdeaCatalog } from "./catalog";
-import type { AppProfile } from "../auth/AuthGate";
+import type { AppProfile } from "../auth/types";
 import { addCatalogOption as createCatalogOption, addComment, addMasterRecord, deleteIdeas, loadBankIdeData, replaceStoryboard, saveIdea, updateIdeas } from "./repository";
 import type {
   ColumnKey,
@@ -237,6 +237,10 @@ export function BankIdePage({ profile, mode, onModeChange }: BankIdePageProps) {
       await deleteIdeas([idea.id]);
       setSelectedIds((prev) => prev.filter((id) => id !== idea.id));
       await refresh();
+      if (pageMode === "view" && viewingIdea?.id === idea.id) {
+        setViewingIdea(null);
+        setPageMode("list");
+      }
       toast.success(`Ide ${idea.id} dihapus`);
     } catch (error) { toast.danger(error instanceof Error ? error.message : "Gagal menghapus ide."); }
   };
@@ -289,32 +293,76 @@ export function BankIdePage({ profile, mode, onModeChange }: BankIdePageProps) {
     finally { setMasterSaving(false); }
   };
 
+  const deleteDialog = (
+    <AlertDialog
+      isOpen={Boolean(deleteTarget)}
+      onOpenChange={(open) => {
+        if (!open) setDeleteTarget(null);
+      }}
+    >
+      <AlertDialog.Backdrop>
+        <AlertDialog.Container>
+          <AlertDialog.Dialog className="sm:max-w-[400px]">
+            <AlertDialog.CloseTrigger />
+            <AlertDialog.Header>
+              <AlertDialog.Icon status="danger" />
+              <AlertDialog.Heading>Hapus ide ini?</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <p className="text-sm text-muted">
+                Ide {deleteTarget?.id} akan dihapus permanen dan tidak bisa
+                dikembalikan.
+              </p>
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button slot="close" variant="tertiary" onPress={() => setDeleteTarget(null)}>
+                Batal
+              </Button>
+              <Button
+                variant="danger"
+                onPress={() => {
+                  if (deleteTarget) void handleDelete(deleteTarget);
+                  setDeleteTarget(null);
+                }}
+              >
+                Hapus
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+    </AlertDialog>
+  );
+
   if (pageMode === "view") {
     return (
-      <IdeaDetailPage
-        idea={viewingIdea}
-        onSaveStoryboard={async (ideaId, frames) => {
-          await replaceStoryboard(ideaId, frames);
-          await refresh();
-          toast.success("Storyboard tersimpan");
-        }}
-        currentRole={currentRole}
-        currentUserName={profile.name}
-        onBack={() => {
-          setViewingIdea(null);
-          setPageMode("list");
-        }}
-        onEdit={(idea) => {
-          setViewingIdea(null);
-          detailReturnIdeaRef.current = null;
-          setEditingIdea(idea);
-          setPageMode("edit", idea.id);
-        }}
-        onConvert={handleConvert}
-        onDuplicate={handleDuplicate}
-        onDelete={(idea) => setDeleteTarget(idea)}
-        onAddComment={handleAddComment}
-      />
+      <>
+        <IdeaDetailPage
+          idea={viewingIdea}
+          onSaveStoryboard={async (ideaId, frames) => {
+            await replaceStoryboard(ideaId, frames);
+            await refresh();
+            toast.success("Storyboard tersimpan");
+          }}
+          currentRole={currentRole}
+          currentUserName={profile.name}
+          onBack={() => {
+            setViewingIdea(null);
+            setPageMode("list");
+          }}
+          onEdit={(idea) => {
+            setViewingIdea(null);
+            detailReturnIdeaRef.current = null;
+            setEditingIdea(idea);
+            setPageMode("edit", idea.id);
+          }}
+          onConvert={handleConvert}
+          onDuplicate={handleDuplicate}
+          onDelete={(idea) => setDeleteTarget(idea)}
+          onAddComment={handleAddComment}
+        />
+        {deleteDialog}
+      </>
     );
   }
 
@@ -508,44 +556,7 @@ export function BankIdePage({ profile, mode, onModeChange }: BankIdePageProps) {
       />
 
       {/* Alert konfirmasi hapus ide */}
-      <AlertDialog
-        isOpen={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
-        }}
-      >
-        <AlertDialog.Backdrop>
-          <AlertDialog.Container>
-            <AlertDialog.Dialog className="sm:max-w-[400px]">
-              <AlertDialog.CloseTrigger />
-              <AlertDialog.Header>
-                <AlertDialog.Icon status="danger" />
-                <AlertDialog.Heading>Hapus ide ini?</AlertDialog.Heading>
-              </AlertDialog.Header>
-              <AlertDialog.Body>
-                <p className="text-sm text-muted">
-                  Ide {deleteTarget?.id} akan dihapus permanen dan tidak bisa
-                  dikembalikan.
-                </p>
-              </AlertDialog.Body>
-              <AlertDialog.Footer>
-                <Button slot="close" variant="tertiary" onPress={() => setDeleteTarget(null)}>
-                  Batal
-                </Button>
-                <Button
-                  variant="danger"
-                  onPress={() => {
-                    if (deleteTarget) handleDelete(deleteTarget);
-                    setDeleteTarget(null);
-                  }}
-                >
-                  Hapus
-                </Button>
-              </AlertDialog.Footer>
-            </AlertDialog.Dialog>
-          </AlertDialog.Container>
-        </AlertDialog.Backdrop>
-      </AlertDialog>
+      {deleteDialog}
 
       {/* Alert konfirmasi hapus massal */}
       <AlertDialog

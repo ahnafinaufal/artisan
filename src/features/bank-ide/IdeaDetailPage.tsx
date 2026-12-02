@@ -25,7 +25,7 @@ import {
 import { ConceptStoryboard } from "./components/ConceptStoryboard";
 import { StoryboardEditor } from "./components/StoryboardEditor";
 import { IdeaAuditTimeline } from "./components/IdeaAuditTimeline";
-import { PIC_IMAGE } from "./components/IdeaDetailDrawer";
+import { USER_AVATAR_IMAGES } from "../../data/userAvatarImages";
 import { PlatformLogo } from "./components/PlatformLogo";
 import { ReferenceLinksCell } from "./components/ReferenceLinksCell";
 import type { ContentIdea, IdeaStoryboardFrame, Platform, UserRole } from "./types";
@@ -169,7 +169,7 @@ export function IdeaDetailPage({
                   {idea.pic ? (
                     <>
                       <Avatar size="sm" className="h-6 w-6">
-                        <Avatar.Image alt={idea.pic} src={PIC_IMAGE[idea.pic]} />
+                        <Avatar.Image alt={idea.pic} src={USER_AVATAR_IMAGES[idea.pic]} />
                         <Avatar.Fallback>{idea.pic.slice(0, 2).toUpperCase()}</Avatar.Fallback>
                       </Avatar>
                       {idea.pic}
@@ -292,11 +292,6 @@ export function IdeaDetailPage({
           </Card>
 
           <div className="space-y-3">
-            <div className="flex justify-end">
-              <Button variant="secondary" size="sm" isDisabled={!canEdit} onPress={() => setEditingStoryboard((value) => !value)}>
-                <Edit3 className="h-4 w-4" /> {editingStoryboard ? "Tutup editor" : "Edit storyboard"}
-              </Button>
-            </div>
             {editingStoryboard ? (
               <StoryboardEditor
                 key={idea.id}
@@ -307,7 +302,7 @@ export function IdeaDetailPage({
                 }}
                 onCancel={() => setEditingStoryboard(false)}
               />
-            ) : <ConceptStoryboard idea={idea} showScriptVoTabs />}
+            ) : <ConceptStoryboard idea={idea} showScriptVoTabs canEdit={canEdit} onEdit={() => setEditingStoryboard(true)} />}
           </div>
 
           <Card className="space-y-4 p-5">
