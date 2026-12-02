@@ -249,6 +249,13 @@ export const HEROUI_COMPONENTS: HeroComponentItem[] = [
     description: "Time input field with labels, descriptions, and validation",
     href: `${DOCS_BASE}/en/docs/react/components/time-field`,
   },
+  {
+    name: "SchedulePlanner",
+    category: "Date and Time",
+    atomicLevel: "organism",
+    description: "Interactive calendar task scheduler with Day, Week, and Month views",
+    href: "https://easyui.site",
+  },
 
   // Navigation
   {
@@ -416,6 +423,13 @@ export const HEROUI_COMPONENTS: HeroComponentItem[] = [
   },
 
   // Feedback
+  {
+    name: "NotFound",
+    category: "Feedback",
+    atomicLevel: "organism",
+    description: "Interactive 404 state with accessible actions to recover from an unknown route",
+    href: "https://easyui.site/components/not-found",
+  },
   {
     name: "Alert",
     category: "Feedback",
@@ -687,12 +701,33 @@ export const HEROUI_COMPONENTS: HeroComponentItem[] = [
 
   // AI
   {
+    name: "AIAgentActivity",
+    category: "AI",
+    atomicLevel: "organism",
+    description: "Timeline component for tracking AI agent reasoning, tool calls, and execution states",
+    href: "https://easyui.site",
+  },
+  {
+    name: "AIResponse",
+    category: "AI",
+    atomicLevel: "organism",
+    description: "Streaming-ready AI response with markdown, code blocks, citations, and actions",
+    href: "https://easyui.site",
+  },
+  {
     name: "PromptInput",
     category: "AI",
     atomicLevel: "organism",
     description: "Composable AI prompt composer with attachments and send states",
     href: "https://heroui.pro/docs/react/components/prompt-input",
     isPro: true,
+  },
+  {
+    name: "Chat",
+    category: "AI",
+    atomicLevel: "organism",
+    description: "Conversational chat component with thread history sidebar, markdown rendering, and composer",
+    href: "https://easyui.site",
   },
   {
     name: "ChatMessage",

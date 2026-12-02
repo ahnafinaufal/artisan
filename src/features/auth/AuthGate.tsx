@@ -4,14 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { ArrowRight, Clapperboard, LockKeyhole } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { App } from "../../App";
-import type { UserRole } from "../bank-ide/types";
-
-export interface AppProfile {
-  id: string;
-  name: string;
-  role: UserRole;
-  auth_user_id: string;
-}
+import type { AppProfile } from "./types";
 
 export function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);

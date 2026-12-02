@@ -1,8 +1,9 @@
+import { useEffect, useState } from "react";
 import { Button, Card, Chip } from "@heroui/react";
 import { ArrowRight, CheckCircle2, Clock3, Lightbulb } from "lucide-react";
-import { ActivityHeatmap, type HeatDay } from "../ui/activity-heatmap";
-import { loadBankIdeData } from "../../features/bank-ide/repository";
-import type { ContentIdea, IdeaStatus } from "../../features/bank-ide/types";
+import { ActivityHeatmap, type HeatDay } from "../../components/ui/activity-heatmap";
+import { loadBankIdeData } from "../bank-ide/repository";
+import type { ContentIdea, IdeaStatus } from "../bank-ide/types";
 
 export interface WorkspaceDashboardProps {
   onOpenBankIde: () => void;
@@ -130,4 +131,3 @@ export function WorkspaceDashboard({ onOpenBankIde }: WorkspaceDashboardProps) {
     </section>
   );
 }
-import { useEffect, useState } from "react";

@@ -1,5 +1,5 @@
 import { supabase } from "../../lib/supabase";
-import type { AppProfile } from "../auth/AuthGate";
+import type { AppProfile } from "../auth/types";
 import type { IdeaCatalog } from "./catalog";
 import type { ContentIdea, IdeaStoryboardFrame } from "./types";
 

@@ -28,6 +28,7 @@ import {
   PanelTop,
   PieChart,
   Radar,
+  Settings2,
   Sliders,
   Sparkles,
   TrendingUp,
@@ -46,9 +47,12 @@ import { SidebarNavItem } from "../molecules";
 export type ActiveSection =
   | "dashboard"
   | "bank-ide"
+  | "instagram-settings"
   | "overview"
   | "playground"
   | "accordion"
+  | "ai-agent-activity"
+  | "ai-response"
   | "alert"
   | "alert-dialog"
   | "autocomplete"
@@ -60,6 +64,7 @@ export type ActiveSection =
   | "button-group"
   | "calendar"
   | "card"
+  | "chat"
   | "checkbox"
   | "checkbox-group"
   | "chip"
@@ -98,12 +103,16 @@ export type ActiveSection =
   | "meter"
   | "modal"
   | "number-field"
+  | "not-found"
+  | "route-error"
   | "pagination"
   | "popover"
+  | "prompt-input"
   | "progress-bar"
   | "progress-circle"
   | "radio-group"
   | "range-calendar"
+  | "schedule-planner"
   | "scroll-shadow"
   | "search-field"
   | "select"
@@ -179,6 +188,8 @@ const CATEGORIES = Object.keys(CATEGORY_ICONS) as ComponentCategory[];
 
 export const COMPONENT_SECTION_MAP: Partial<Record<string, ActiveSection>> = {
   Accordion: "accordion",
+  AIAgentActivity: "ai-agent-activity",
+  AIResponse: "ai-response",
   Alert: "alert",
   AlertDialog: "alert-dialog",
   Autocomplete: "autocomplete",
@@ -190,6 +201,7 @@ export const COMPONENT_SECTION_MAP: Partial<Record<string, ActiveSection>> = {
   ButtonGroup: "button-group",
   Calendar: "calendar",
   Card: "card",
+  Chat: "chat",
   Checkbox: "checkbox",
   CheckboxGroup: "checkbox-group",
   Chip: "chip",
@@ -228,12 +240,15 @@ export const COMPONENT_SECTION_MAP: Partial<Record<string, ActiveSection>> = {
   Meter: "meter",
   Modal: "modal",
   NumberField: "number-field",
+  NotFound: "not-found",
   Pagination: "pagination",
   Popover: "popover",
+  PromptInput: "prompt-input",
   ProgressBar: "progress-bar",
   ProgressCircle: "progress-circle",
   RadioGroup: "radio-group",
   RangeCalendar: "range-calendar",
+  SchedulePlanner: "schedule-planner",
   ScrollShadow: "scroll-shadow",
   SearchField: "search-field",
   Select: "select",
@@ -361,6 +376,13 @@ export function Sidebar({
             isActive={activeSection === "bank-ide"}
             onClick={() => handleSelectSection("bank-ide")}
           />
+          <SidebarNavItem
+            isCollapsed
+            icon={<Settings2 className="h-4 w-4" />}
+            label="Koneksi Instagram"
+            isActive={activeSection === "instagram-settings"}
+            onClick={() => handleSelectSection("instagram-settings")}
+          />
 
           <div className="my-2 h-px w-6 bg-border" />
 
@@ -436,7 +458,7 @@ export function Sidebar({
       {/* Mode Switcher: Workspace (fitur) | Components (showcase HeroUI) */}
       <div className="px-4 pb-3">
         <Tabs
-          selectedKey={activeSection === "dashboard" || activeSection === "bank-ide" ? "workspace" : "components"}
+          selectedKey={activeSection === "dashboard" || activeSection === "bank-ide" || activeSection === "instagram-settings" ? "workspace" : "components"}
           onSelectionChange={(key) => {
             handleSelectSection(key === "workspace" ? "dashboard" : "catalog");
           }}
@@ -460,7 +482,7 @@ export function Sidebar({
 
       {/* Scrollable Navigation Groups */}
       <ScrollShadow className="flex-1 space-y-4 overflow-y-auto px-3 pb-6">
-        {activeSection === "dashboard" || activeSection === "bank-ide" ? (
+        {activeSection === "dashboard" || activeSection === "bank-ide" || activeSection === "instagram-settings" || activeSection === "schedule-planner" ? (
           /* Tab Workspace — hanya fitur-fitur aplikasi */
           <div className="space-y-1">
             <p className="px-2.5 pb-1 text-xs font-medium text-muted">
@@ -478,6 +500,18 @@ export function Sidebar({
               isActive={activeSection === "bank-ide"}
               badge="NEW"
               onClick={() => handleSelectSection("bank-ide")}
+            />
+            <SidebarNavItem
+              icon={<Settings2 className="h-4 w-4" />}
+              label="Koneksi Instagram"
+              isActive={activeSection === "instagram-settings"}
+              onClick={() => handleSelectSection("instagram-settings")}
+            />
+            <SidebarNavItem
+              icon={<Calendar className="h-4 w-4" />}
+              label="Schedule Planner"
+              isActive={activeSection === "schedule-planner"}
+              onClick={() => handleSelectSection("schedule-planner")}
             />
           </div>
         ) : (

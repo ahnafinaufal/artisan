@@ -31,6 +31,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { campaignsForBrand, type IdeaCatalog } from "../catalog";
+import { USER_AVATAR_IMAGES } from "../../../data/userAvatarImages";
 import { ConceptStoryboard } from "./ConceptStoryboard";
 import {
   FORMATS,
@@ -70,14 +71,6 @@ interface IdeaDetailDrawerProps {
   onAddComment: (ideaId: string, text: string) => void;
   onConvert: (idea: ContentIdea) => void;
 }
-
-export const PIC_IMAGE: Record<string, string> = {
-  Naufal: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/blue.jpg",
-  Rania: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/purple.jpg",
-  Dimas: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/orange.jpg",
-  Sinta: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/red.jpg",
-  Bima: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/green.jpg",
-};
 
 const FORMAT_ICON: Record<ContentFormat, typeof Clapperboard> = {
   "Reels/Short": Clapperboard,
@@ -367,7 +360,7 @@ export function IdeaDetailDrawer({
                               <Avatar size="sm" className="h-6 w-6 shrink-0">
                                 <Avatar.Image
                                   alt={pic}
-                                  src={PIC_IMAGE[pic]}
+                                  src={USER_AVATAR_IMAGES[pic]}
                                 />
                                 <Avatar.Fallback>
                                   {pic.slice(0, 2).toUpperCase()}

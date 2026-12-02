@@ -60,7 +60,7 @@ export function NavbarHeader({
     <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
       <div className="flex items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
         {/* Left: Collapse Toggle + Multi-level Breadcrumbs */}
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {onOpenMobileMenu ? (
             <Button
               isIconOnly
@@ -87,7 +87,10 @@ export function NavbarHeader({
             </Button>
           ) : null}
 
-          <Breadcrumbs className="text-xs sm:text-sm">
+          <span className="truncate text-sm font-medium text-foreground sm:hidden">
+            {breadcrumbs.at(-1)?.label}
+          </span>
+          <Breadcrumbs className="hidden text-xs sm:flex sm:text-sm">
             {breadcrumbs.map((crumb, index) => {
               const isLast = index === breadcrumbs.length - 1;
               return (
@@ -108,7 +111,7 @@ export function NavbarHeader({
         </div>
 
         {/* Right: Search Icon, Notification Bell, Theme Toggle, Account Avatar */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {isSearchOpen ? (
             <SearchInput
               className="w-48 sm:w-64"
